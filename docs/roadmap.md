@@ -6,12 +6,15 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
 
 ## Datos
 
-- **Causas y grupos de edad en la copia semanal.** La rama `datos` guarda solo el total
-  diario por establecimiento. `load_deis(..., source="deis")` sí trae causa y grupo de edad,
-  pero descarga los archivos anuales completos (cientos de MB). Agregar a la copia semanal
-  unas pocas series agregadas, como las causas respiratorias o la urgencia pediátrica,
-  permitiría analizarlas y pronosticarlas desde el comando y la demo. Es la base de varios
-  puntos de abajo. Dónde: `data/mirror.py` (`build_mirror`) y `data/series.py`.
+- **Más series en la copia semanal.** La rama `datos` trae el total diario y siete series
+  por causa o edad (`--serie`: respiratorias, circulatorias, traumatismos, tránsito,
+  menores de 15 años, respiratorias en menores de 15 y 65 años y más). Faltan en la demo,
+  que solo muestra el total, y falta decidir si se agregan otras (salud mental, causas
+  respiratorias específicas como influenza o neumonía). Cada serie nueva es una línea en
+  `MIRROR_SERIES` (`data/mirror.py`), por `IdCausa` y columnas de edad.
+- **Medir los modelos en las series nuevas.** Ensamble y los modelos por defecto se
+  eligieron con el total de atenciones en 40 hospitales. Falta repetir esa medición con las
+  causas respiratorias y la urgencia pediátrica, que tienen un ciclo anual más marcado.
 - **Historia anterior a la pandemia.** La copia semanal parte en 2021 y 2020–2021 se
   excluyen, así que los modelos entrenan con unos cuatro años y medio. Más temporadas darían
   backtests más confiables y un año típico más estable. Los archivos DEIS 2017–2019 vienen
@@ -23,9 +26,9 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
 
 ## Análisis
 
-- **Por causa y grupo de edad.** `analysis/` describe el total. Con las series del primer
-  punto de Datos, las mismas funciones sirven sin cambios para las atenciones respiratorias
-  o pediátricas.
+- **Por causa y grupo de edad.** `analizar --serie respiratorias` describe una serie con las
+  mismas funciones que el total. Falta compararlas entre sí: qué parte del total explica
+  cada una y cuál mueve el invierno.
 - **Comparar establecimientos.** Hoy todo es por establecimiento. Agregados por Servicio de
   Salud o región, y una tabla con el cambio interanual de cada uno, ayudarían a ver la red.
   **Primera contribución:** una función en `analysis/` que reciba varias series semanales.
@@ -55,9 +58,9 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
 ## Regresores
 
 - **Virus para lo que sí depende de los virus.** La positividad nacional de FluNet no mejoró
-  el total de atenciones. Con las series por causa del primer punto de Datos, vale la pena
-  probarla con las atenciones respiratorias o pediátricas, y con vigilancia regional si
-  existe una fuente pública.
+  el total de atenciones. Con las series por causa de la copia semanal (`--serie`), vale la
+  pena probarla con las atenciones respiratorias o pediátricas, y con vigilancia regional
+  si existe una fuente pública.
 - **Otras variables.** Temperatura, contaminación o campañas de vacunación, con el mismo
   estándar (`Regressor` y `compare_models` en varios establecimientos). Hay que confirmar
   primero que la fuente es pública y cuánto tarda en publicarse, y cuidar que la variable
@@ -68,8 +71,8 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   siguiente desde las resoluciones que enlaza el Mineduc. Queda por confirmar el receso de
   Antofagasta en 2024 (se fija por establecimiento), agregar los años anteriores a 2022 si
   se suma historia, y separar el receso de invierno del verano, que hoy comparten una sola
-  variable. Con las series pediátricas del primer punto de Datos, repetir la comparación
-  ahí. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
+  variable. Con la serie pediátrica de la copia semanal (`--serie pediatricas`), repetir
+  la comparación ahí. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
 
 ### Fuentes candidatas
 

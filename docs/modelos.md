@@ -347,8 +347,9 @@ El paso a paso, con un modelo completo y cómo leer el resultado, está en
 
 ## Ideas para seguir
 
-- Modelar por separado las causas respiratorias o la urgencia pediátrica:
-  `load_deis(..., source="deis")` las entrega por causa y grupo de edad.
+- Modelar por separado las causas respiratorias o la urgencia pediátrica: `--serie` (o
+  `load_deis(..., serie=...)`) las entrega desde la copia semanal. Los modelos por defecto
+  se eligieron con el total; falta medirlos en esas series.
 - Sumar los feriados a los modelos por defecto, después de evaluarlos a 26 semanas y en
   establecimientos pequeños.
 - Una calibración que también angoste los intervalos, por horizonte o conformal, y que

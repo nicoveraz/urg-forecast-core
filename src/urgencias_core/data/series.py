@@ -40,6 +40,7 @@ class NoDataError(RuntimeError):
 SOURCE_LIVE = "DEIS MINSAL (descarga actualizada)"
 SOURCE_MIRROR = "DEIS MINSAL, copia semanal del repositorio"
 SOURCE_SNAPSHOT = "snapshot DEIS incluido en el paquete"
+SERIES_MARK = "; solo "  # appended to the source when a series other than the total is read
 
 
 def _read_snapshot(wanted: set[str]) -> pd.DataFrame:
@@ -60,6 +61,7 @@ def load_deis(
     fallback_to_snapshot: bool = False,
     cache_dir: Path | str = DEFAULT_CACHE_DIR,
     source: str = "repo",
+    serie: str = "total",
 ) -> pd.DataFrame:
     """DEIS rows for ``codes`` (any DEIS spelling), COVID years excluded.
 
@@ -74,11 +76,30 @@ def load_deis(
     With ``fallback_to_snapshot=True``, falls back to the snapshot when the
     source is unreachable or returns nothing.
 
-    The data source used is recorded in ``df.attrs["source"]``.
+    ``serie`` chooses what is counted: every attendance (``"total"``) or one of the
+    series the weekly mirror carries by cause or age group
+    (:data:`~urgencias_core.data.mirror.MIRROR_SERIES`: ``"respiratorias"``,
+    ``"pediatricas"``...). The rows come back as the total of the frame, so
+    :func:`weekly_series` and everything after it work unchanged. Only ``source="repo"``
+    has them.
+
+    The data source used is recorded in ``df.attrs["source"]`` and the series in
+    ``df.attrs["serie"]``.
     """
+    from urgencias_core.data.mirror import SERIES_INFO, TOTAL_SERIES
+
     wanted = set().union(*(facility_code_variants(c) for c in codes))
     if source not in ("repo", "deis"):
         raise ValueError(f"fuente desconocida: {source!r} (usa 'repo' o 'deis')")
+    if serie not in SERIES_INFO:
+        raise ValueError(f"serie desconocida: {serie!r}. Opciones: {', '.join(SERIES_INFO)}")
+    if serie != TOTAL_SERIES:
+        if offline or source != "repo":
+            raise NoDataError(
+                f"La serie {serie!r} solo está en la copia semanal del repositorio: "
+                "quita --offline y --fuente deis."
+            )
+        fallback_to_snapshot = False  # the snapshot would answer with the total
     label = SOURCE_SNAPSHOT
     if offline:
         df = _read_snapshot(wanted)
@@ -86,10 +107,15 @@ def load_deis(
         from urgencias_core.data.mirror import MirrorUnavailable, mirror_meta, mirror_rows
 
         try:
-            df = mirror_rows(wanted, cache_dir=cache_dir)
+            df = mirror_rows(wanted, cache_dir=cache_dir, serie=serie)
             df = df[df["year"].astype(int) >= start_year]
             label = f"{SOURCE_MIRROR} (al {mirror_meta(cache_dir=cache_dir)['ultima_fecha']})"
         except MirrorUnavailable as exc:
+            if serie != TOTAL_SERIES:
+                raise NoDataError(
+                    f"No se pudo leer la serie {serie!r} de la copia de datos del "
+                    f"repositorio ({exc}). Revisa tu conexión."
+                ) from exc
             if not fallback_to_snapshot:
                 raise NoDataError(
                     f"No se pudo leer la copia de datos del repositorio ({exc}). "
@@ -120,8 +146,16 @@ def load_deis(
             )
     df = df[~df["year"].astype(int).isin(COVID_EXCLUDE_YEARS)].copy()
     df["date"] = pd.to_datetime(df["date"])
+    if serie != TOTAL_SERIES:  # the reports print the source: say what was counted
+        label = f"{label}{SERIES_MARK}{SERIES_INFO[serie]}"
     df.attrs["source"] = label
+    df.attrs["serie"] = serie
     return df
+
+
+def counted(source: str) -> str:
+    """What a report should say the weekly numbers are, from the source label."""
+    return "atenciones por semana" if SERIES_MARK in source else "atenciones totales por semana"
 
 
 def daily_totals(df: pd.DataFrame, codes: set[str]) -> pd.DataFrame:
@@ -191,6 +225,7 @@ __all__ = [
     "SOURCE_LIVE",
     "SOURCE_MIRROR",
     "SOURCE_SNAPSHOT",
+    "counted",
     "TOTAL_CAUSE_GLOSA",
     "daily_series",
     "daily_totals",

@@ -20,7 +20,7 @@ from urgencias_core.analysis.descriptive import (  # noqa: E402
     year_over_year,
     yearly_summary,
 )
-from urgencias_core.data.series import COVID_EXCLUDE_YEARS  # noqa: E402
+from urgencias_core.data.series import COVID_EXCLUDE_YEARS, counted  # noqa: E402
 
 MONTHS_ES = (
     "enero",
@@ -71,7 +71,7 @@ def analysis_text(
     title = f"{name} ({code})"
     lines = [title, "=" * len(title), ""]
     if source:
-        lines.append(f"Datos       {source}; atenciones totales por semana")
+        lines.append(f"Datos       {source}; {counted(source)}")
     lines += [
         f"Historia    {s['first_week']:%Y-%m-%d} a {s['last_week']:%Y-%m-%d} "
         f"({s['weeks']} semanas completas; {excluded} excluidos)",

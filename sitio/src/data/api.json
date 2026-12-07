@@ -42,10 +42,10 @@
     {
      "id": "load_deis",
      "title": "load_deis",
-     "signature": "load_deis(\n    codes: list[str],\n    start_year: int = 2022,\n    offline: bool = False,\n    fallback_to_snapshot: bool = False,\n    cache_dir: Path | str = Path(\"data/external/deis_cache\"),\n    source: str = \"repo\",\n)",
+     "signature": "load_deis(\n    codes: list[str],\n    start_year: int = 2022,\n    offline: bool = False,\n    fallback_to_snapshot: bool = False,\n    cache_dir: Path | str = Path(\"data/external/deis_cache\"),\n    source: str = \"repo\",\n    serie: str = \"total\",\n)",
      "module": "urgencias_core.data.series",
      "source": "src/urgencias_core/data/series.py",
-     "text": "Filas DEIS (diarias, por causa y grupo de edad) de uno o más establecimientos. Acepta el código en cualquiera de sus formas (`24-105` o `124105`). La fuente usada queda en `df.attrs['source']`.",
+     "text": "Filas DEIS diarias de uno o más establecimientos. Acepta el código en cualquiera de sus formas (`24-105` o `124105`). Con `serie` cuenta solo una causa o un grupo de edad en vez del total. La fuente usada queda en `df.attrs['source']`.",
      "params": [
       [
        "codes",
@@ -66,6 +66,10 @@
       [
        "cache_dir",
        "dónde guardar las descargas"
+      ],
+      [
+       "serie",
+       "`\"total\"` (por defecto) o una serie de la copia semanal: `\"respiratorias\"`, `\"circulatorias\"`, `\"traumatismos\"`, `\"transito\"`, `\"pediatricas\"`, `\"respiratorias_pediatricas\"`, `\"mayores\"`"
       ]
      ],
      "returns": "DataFrame con `date`, `facility_code`, `facility_name`, `cause_group`, `age_group`, `count`. Lanza `NoDataError` si no hay datos.",

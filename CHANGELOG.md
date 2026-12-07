@@ -24,6 +24,14 @@ API puede cambiar entre versiones menores).
 
 ### Agregado
 
+- **Series por causa y edad en la copia semanal.** La rama `datos` suma
+  `diario_series.parquet`, con siete series por establecimiento y día: `respiratorias`,
+  `circulatorias`, `traumatismos`, `transito`, `pediatricas` (menores de 15 años),
+  `respiratorias_pediatricas` y `mayores` (65 años y más). `--serie` en `pronosticar`,
+  `analizar` y `comparar`, y `load_deis(..., serie=...)`, las usan en vez del total, sin
+  descargar los archivos completos del DEIS. Las causas se eligen por `IdCausa`, porque
+  las glosas cambiaron en 2025. `diario.parquet` no cambia. Las series quedan disponibles
+  con la primera actualización semanal de datos posterior a esta versión.
 - `CalendarConfig(region=...)`, `regressors.calendar(region=...)` y
   `resolve_models(names, region=...)` (también `available_models` y `extra_models`) para
   elegir la región; sin ella se usa el calendario que comparte la mayoría de las regiones.

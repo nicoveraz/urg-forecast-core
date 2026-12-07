@@ -67,6 +67,7 @@ ejemplos:
   urg-forecast analizar 24-105                 # Hospital de Puerto Montt
   urg-forecast analizar 24-105 24-115 -o res/  # varios establecimientos
   urg-forecast analizar 24-105 --offline       # snapshot incluido, sin red
+  urg-forecast analizar 24-105 --serie respiratorias   # solo las causas respiratorias
 
 Describe la serie semanal: nivel y su cambio en el último año, el año típico
 (semanas más altas y más bajas frente al nivel de su año), las últimas semanas
@@ -99,6 +100,7 @@ ejemplos:
   urg-forecast pronosticar 24-105 --criterio p80   # elige el modelo, en vez de Ensamble
   urg-forecast pronosticar 24-105 --criterio wis   # elige por WIS; agrega P5, P10, P20
   urg-forecast pronosticar 24-105 --calibrar       # ensancha los intervalos
+  urg-forecast pronosticar 24-105 --serie pediatricas   # solo menores de 15 años
 
 Pronostica con Ensamble, la mediana de AutoARIMA, Armónico y MSTL, y muestra el
 backtest de cada modelo como referencia: en 40 hospitales, usar siempre Ensamble
@@ -221,6 +223,11 @@ def _regional_models(names: list[str] | None, code: str, cache: Path, offline: b
     return resolve_models(names, region=region)
 
 
+def _series_name(name: str, serie: str) -> str:
+    """The establishment's name with the series, so reports and folders tell them apart."""
+    return name if serie == "total" else f"{name} ({serie.replace('_', ' ')})"
+
+
 def _new_parser(**kwargs) -> argparse.ArgumentParser:
     """Parser with Spanish section titles and help, verbatim epilog."""
     kwargs.setdefault("formatter_class", argparse.RawDescriptionHelpFormatter)
@@ -261,8 +268,9 @@ def build_parser() -> argparse.ArgumentParser:
             choices=["repo", "deis"],
             default="repo",
             help="de dónde leer los datos: 'repo' (por defecto), una copia semanal de los "
-            "totales diarios publicada en el repositorio del proyecto; 'deis', los archivos "
-            "anuales completos directo del DEIS (cientos de MB por año)",
+            "totales diarios y de algunas series por causa y edad, publicada en el "
+            "repositorio del proyecto; 'deis', los archivos anuales completos directo del "
+            "DEIS (cientos de MB por año)",
         )
         p.add_argument(
             "--cache",
@@ -271,6 +279,19 @@ def build_parser() -> argparse.ArgumentParser:
             metavar="CARPETA",
             help=f"dónde guardar las descargas (por defecto: ${CACHE_ENV} "
             "o ./data/external/deis_cache, relativo a la carpeta actual)",
+        )
+
+    def add_series_option(p: argparse.ArgumentParser) -> None:
+        from urgencias_core.data.mirror import SERIES_INFO, TOTAL_SERIES
+
+        p.add_argument(
+            "--serie",
+            choices=list(SERIES_INFO),
+            default=TOTAL_SERIES,
+            metavar="SERIE",
+            help="qué atenciones contar (por defecto: total). Opciones: "
+            + "; ".join(f"{k} ({v})" for k, v in SERIES_INFO.items())
+            + ". Las series por causa o edad solo están en la copia semanal (--fuente repo)",
         )
 
     def add_forecast_options(p: argparse.ArgumentParser) -> None:
@@ -379,6 +400,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_an.add_argument(
         "--offline", action="store_true", help="usa el snapshot incluido (solo 24-105 y 24-115)"
     )
+    add_series_option(p_an)
     add_cache_option(p_an)
 
     p_search = _spanish(
@@ -439,6 +461,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="usa el snapshot incluido (solo 24-105 y 24-115), sin red",
     )
+    add_series_option(p_fc)
     add_cache_option(p_fc)
 
     p_cmp = _spanish(
@@ -501,6 +524,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="AÑO",
         help="con --fuente deis: primer año DEIS a usar (por defecto: 2022)",
     )
+    add_series_option(p_cmp)
     add_cache_option(p_cmp)
 
     _spanish(
@@ -533,6 +557,7 @@ def _forecast(
     select_by: str | None = None,
     origins: int | None = None,
     step: int | None = None,
+    serie: str = "total",
 ) -> int:
     from urgencias_core.data.series import NoDataError, facility_name, load_deis, weekly_series
     from urgencias_core.forecast import BACKTEST_ORIGINS, BACKTEST_STEP, run_forecast
@@ -557,6 +582,7 @@ def _forecast(
             fallback_to_snapshot=fallback,
             cache_dir=cache_dir or _default_cache(),
             source=source,
+            serie=serie,
         )
     except NoDataError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -564,7 +590,7 @@ def _forecast(
 
     failures = 0
     for code in codes:
-        name = facility_name(df, code)
+        name = _series_name(facility_name(df, code), serie)
         log.info("Modelando %s (%s)...", name, code)
         try:
             result = run_forecast(
@@ -653,13 +679,14 @@ def _analyze(args: argparse.Namespace) -> int:
             offline=args.offline,
             cache_dir=args.cache or _default_cache(),
             source=args.fuente,
+            serie=args.serie,
         )
     except NoDataError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     done = 0
     for code in args.codigos:
-        name = facility_name(df, code)
+        name = _series_name(facility_name(df, code), args.serie)
         weekly = weekly_series(df, code)
         if len(weekly) < 2 * 52:
             print(
@@ -706,11 +733,12 @@ def _compare(args: argparse.Namespace) -> int:
             start_year=args.desde,
             cache_dir=cache,
             source=args.fuente,
+            serie=args.serie,
         )
     except NoDataError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    name = facility_name(df, args.codigo)
+    name = _series_name(facility_name(df, args.codigo), args.serie)
     log.info("Comparando %s contra %s en %s (puede tardar unos minutos)...", cname, bname, name)
     cmp = compare_models(
         weekly_series(df, args.codigo),
@@ -823,6 +851,7 @@ def main(argv: list[str] | None = None) -> int:
         select_by=CRITERIO.get(args.criterio),
         origins=args.ventanas,
         step=args.paso,
+        serie=args.serie,
     )
 
 

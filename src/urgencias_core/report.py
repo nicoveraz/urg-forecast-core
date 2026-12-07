@@ -17,7 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from tabulate import tabulate  # noqa: E402
 
-from urgencias_core.data.series import COVID_EXCLUDE_YEARS  # noqa: E402
+from urgencias_core.data.series import COVID_EXCLUDE_YEARS, counted  # noqa: E402
 from urgencias_core.eval.metrics import CRITERIA, criterion_label  # noqa: E402
 from urgencias_core.forecast import ForecastResult  # noqa: E402
 
@@ -140,7 +140,7 @@ def summary_text(result: ForecastResult, today: date | None = None) -> str:
         f"{result.name} ({result.code})",
         "=" * len(f"{result.name} ({result.code})"),
         "",
-        f"Datos      {result.source}; atenciones totales por semana",
+        f"Datos      {result.source}; {counted(result.source)}",
         f"Historia   {_fmt_date(first)} a {_fmt_date(last)} "
         f"({len(h)} semanas completas; {excluded} excluidos)",
         f"Horizonte  {result.horizon_weeks} semanas",
