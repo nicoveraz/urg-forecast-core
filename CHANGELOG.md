@@ -24,11 +24,11 @@ API puede cambiar entre versiones menores).
   22 (con los feriados, de 6 a 21). `docs/regresores.md` lo explica y la hoja de ruta
   suma el pendiente. `experiments/calendario_escolar.py` acepta `--quitar` y
   `--variantes` para reproducirlo.
-- **El flujo semanal de datos descarga del DEIS aunque su certificado esté vencido**
-  (temporal). `repositoriodeis.minsal.cl` entrega desde el 5 de diciembre de 2026 un
-  certificado TLS vencido. El flujo `datos` acepta ese certificado, y ningún otro, por su
-  clave pública; el resto de la cadena es válido. El paquete no cambia: `--fuente deis`
-  sigue verificando el certificado y falla hasta que el DEIS lo renueve.
+- **El flujo semanal de datos publicó la copia mientras el certificado del DEIS estuvo
+  vencido.** `repositoriodeis.minsal.cl` entregó un certificado TLS vencido entre el 5 y el
+  7 de diciembre de 2026. Ese día el flujo `datos` usó un paso temporal que aceptaba ese
+  certificado, y ningún otro, por su clave pública; el DEIS lo renovó y el paso se quitó.
+  El paquete nunca dejó de verificar el certificado.
 - **La medición de temperatura, lluvia y MP2,5 se repitió con el invierno de 2026** en las
   series respiratoria y pediátrica, que en la 0.6.0 llegaban a diciembre de 2025. El
   resultado no cambia: ninguna mejora el pronóstico. `docs/regresores.md` trae la tabla
