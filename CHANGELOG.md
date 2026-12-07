@@ -17,6 +17,13 @@ API puede cambiar entre versiones menores).
 
 ### Cambiado
 
+- **El veredicto por hospital del calendario escolar depende de dónde caen las ventanas.**
+  La medición de la 0.6.0 (mejora en 23 de 40 hospitales) se repitió en las cuatro
+  posiciones posibles de las ventanas: la pérdida P80 baja entre un 9,4 % y un 11,6 % en
+  todas y ningún hospital empeora, pero los hospitales con veredicto `mejora` van de 11 a
+  22 (con los feriados, de 6 a 21). `docs/regresores.md` lo explica y la hoja de ruta
+  suma el pendiente. `experiments/calendario_escolar.py` acepta `--quitar` y
+  `--variantes` para reproducirlo.
 - **El flujo semanal de datos descarga del DEIS aunque su certificado esté vencido**
   (temporal). `repositoriodeis.minsal.cl` entrega desde el 5 de diciembre de 2026 un
   certificado TLS vencido. El flujo `datos` acepta ese certificado, y ningún otro, por su

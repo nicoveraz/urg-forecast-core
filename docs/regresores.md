@@ -67,7 +67,10 @@ consistente (`mejora` o `empeora`) o ruido (`sin diferencia`).
 | Virus, proyección (rezago 1) | +1,8 % | 44 % | 0 / 3 / 37 |
 
 **Los feriados sí ayudan.** La pérdida mediana baja en 39 de los 40 hospitales y ninguno
-empeora. Por azar se esperaría que uno de 40 saliera "mejora", no 19. La ganancia es mayor
+empeora. Por azar se esperaría que uno de 40 saliera "mejora", no 19; ese número depende de
+dónde caen las ventanas (entre 6 y 21 según la posición, ver
+[más abajo](#el-veredicto-depende-de-las-ventanas)), pero en todas supera al azar y
+ninguno empeora. La ganancia es mayor
 en septiembre (−7,5 %, gana en el 88 % de las ventanas: Fiestas Patrias), pero se mantiene
 el resto del año. En esa medición, sumar interferiados y vacaciones escolares no agregaba,
 pero las vacaciones estaban mal fechadas: con las fechas reales sí agregan (ver
@@ -137,8 +140,45 @@ Qué se ve en el detalle:
   20 de diciembre ni el 28 de febrero.
 - **Los interferiados no agregan** a los feriados y las vacaciones.
 
+#### El veredicto depende de las ventanas
+
+El backtest toma ventanas de 4 semanas cada 4 semanas, contadas hacia atrás desde la última
+semana con datos. Con una semana más de datos todas las ventanas se corren una semana, y
+hay cuatro posiciones posibles. La medición de arriba usa una. En diciembre de 2026 se
+repitió en las cuatro (los mismos 40 hospitales, copia al 6 de diciembre, quitando 0, 1, 2
+y 3 semanas finales). Cada celda: cambio mediano de la pérdida P80 · ventanas ganadas ·
+hospitales con veredicto `mejora` / `empeora`.
+
+| Semanas quitadas | Calendario oficial frente al Armónico | Feriados frente al Armónico | Calendario oficial frente a Feriados |
+|---|---|---|---|
+| 0 | −9,4 % · 66 % · 16 / 0 | −3,4 % · 68 % · 21 / 0 | −6,7 % · 62 % · 11 / 0 |
+| 1 (las ventanas de la medición de arriba) | −11,6 % · 69 % · 22 / 0 | −3,5 % · 66 % · 18 / 0 | −8,2 % · 63 % · 10 / 0 |
+| 2 | −10,3 % · 67 % · 17 / 0 | −3,1 % · 62 % · 6 / 0 | −5,1 % · 61 % · 9 / 0 |
+| 3 | −9,5 % · 64 % · 11 / 0 | −2,9 % · 60 % · 8 / 0 | −6,6 % · 62 % · 10 / 0 |
+
+**El tamaño de la mejora no depende de la posición; el número de hospitales con veredicto
+`mejora`, sí.** Con el calendario oficial la pérdida P80 baja entre un 9,4 % y un 11,6 % en
+la mediana, y la pérdida sumada de todas las ventanas, entre un 11,5 % y un 13,1 %. En 37
+de los 40 hospitales el cambio mediano es una mejora en las cuatro posiciones, y ningún
+hospital empeora en ninguna. Pero los hospitales con veredicto `mejora` van de 11 a 22:
+solo 5 lo tienen en las cuatro posiciones y 10 en ninguna. Con los feriados pasa lo mismo,
+de 6 a 21.
+
+La razón es la prueba de signos por hospital. Un regresor que gana dos de cada tres
+ventanas gana unas 24 de 36, y el veredicto cambia justo ahí: con 24 ventanas ganadas es
+`sin diferencia` (p = 0,065) y con 25, `mejora` (p = 0,029). Una o dos ventanas deciden
+la etiqueta de cada hospital. Por eso el veredicto de un establecimiento, también el que
+muestra la demo, hay que leerlo como una señal débil: lo que sostiene la conclusión es que
+la mejora se repite en casi todos los hospitales y en las cuatro posiciones. Las fechas
+aproximadas siguen sin agregar a los feriados en ninguna posición (entre −0,2 % y −1,1 %).
+
+Lo reproduce `experiments/calendario_escolar.py --quitar N --variantes Calendario`.
+
 Límites de esta medición:
 
+- **Una sola posición de las ventanas** en la tabla principal y en el detalle de abajo
+  (meses, tamaño del efecto): la más favorable de las cuatro para el número de hospitales
+  con `mejora`, no para el tamaño de la mejora.
 - **El receso se conoce de antemano casi siempre.** Los calendarios de 2024 a 2027 se
   fijaron en noviembre o diciembre del año anterior, y el backtest solo usa esos años. En
   2022 el receso se adelantó con dos semanas de aviso; un cambio así no se puede anticipar.
