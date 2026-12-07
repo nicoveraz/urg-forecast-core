@@ -218,7 +218,7 @@ Six more are available for experimenting with `-m`:
 | TBATS | | trigonometric seasonality with Box-Cox; slow |
 | Theta | | trend only; a contrast |
 | ArmónicoFeriados | | Armónico + Chilean weekday holidays |
-| ArmónicoCalendario | | Armónico + holidays, bridge days and school holidays |
+| ArmónicoCalendario | | Armónico + holidays, bridge days and the region's school holidays |
 | ArmónicoFluNet | | Armónico + viral circulation (WHO FluNet); external-data example |
 | ArmónicoFluNetProy | | same, but projects viral circulation instead of using its seasonal average |
 
@@ -289,7 +289,7 @@ you can model respiratory causes or pediatrics instead of the total.
 
 **Chilean calendar.** `urgencias_core.features.calendar_features` builds
 holiday, bridge-day, school-calendar and regional-event features, ready to use
-as covariates.
+as covariates. The school calendar uses each region's official dates (2022-2027).
 
 See [`docs/roadmap.md`](https://github.com/nicoveraz/urg-forecast-core/blob/main/docs/roadmap.md)
 for known gaps that make good first contributions.

@@ -40,12 +40,16 @@ siguientes, el backtest se vería mejor de lo que el modelo puede rendir en la p
 
 | Regresor | Variables | Atraso | Futuro | Modelos (`-m`) |
 |---|---|---|---|---|
-| `calendar()` | feriados en día hábil, interferiados, fracción de la semana en vacaciones escolares | — | conocido | `ArmónicoFeriados` (solo feriados), `ArmónicoCalendario` (las tres) |
+| `calendar()` | feriados en día hábil, interferiados, fracción de la semana en vacaciones escolares (fechas oficiales de la región) | — | conocido | `ArmónicoFeriados` (solo feriados), `ArmónicoCalendario` (las tres) |
 | `flunet()` | positividad nacional de influenza y VRS (OMS FluNet, reportada por el ISP) | 2 semanas | no | `ArmónicoFluNet` (promedio histórico, rezago 3), `ArmónicoFluNetProy` (proyección, rezago 1) |
 
-El calendario sale de la biblioteca `holidays` y de un calendario escolar aproximado
-(`features.calendar`). FluNet se copia cada semana a la rama `datos` del repositorio
-(`flunet_chl.csv`). Es semanal desde 1997 y **solo nacional**: no distingue regiones.
+Los feriados salen de la biblioteca `holidays`. Las vacaciones escolares, de las
+resoluciones de calendario escolar que publica cada Secretaría Regional Ministerial de
+Educación, transcritas por región para 2022-2027 (`features.calendar.school_calendar()`);
+`calendar(region=...)` elige la región y, sin ella, usa el calendario que comparte la
+mayoría. Para los años o regiones sin dato se usan ventanas fijas aproximadas. FluNet se
+copia cada semana a la rama `datos` del repositorio (`flunet_chl.csv`). Es semanal desde
+1997 y **solo nacional**: no distingue regiones.
 
 ## Qué mostraron con datos reales
 
@@ -57,7 +61,7 @@ consistente (`mejora` o `empeora`) o ruido (`sin diferencia`).
 | Variante | Cambio mediano de la pérdida P80 | Ventanas ganadas | Mejora / empeora / sin diferencia |
 |---|---|---|---|
 | Feriados | **−2,9 %** | **66 %** | **19** / 0 / 21 |
-| Calendario completo | −3,4 % | 62 % | 7 / 0 / 33 |
+| Calendario completo, con vacaciones aproximadas | −3,4 % | 62 % | 7 / 0 / 33 |
 | Virus, promedio histórico (rezago 3) | +1,0 % | 45 % | 0 / 7 / 33 |
 | Virus, proyección (rezago 3) | +0,9 % | 45 % | 0 / 2 / 38 |
 | Virus, proyección (rezago 1) | +1,8 % | 44 % | 0 / 3 / 37 |
@@ -65,8 +69,9 @@ consistente (`mejora` o `empeora`) o ruido (`sin diferencia`).
 **Los feriados sí ayudan.** La pérdida mediana baja en 39 de los 40 hospitales y ninguno
 empeora. Por azar se esperaría que uno de 40 saliera "mejora", no 19. La ganancia es mayor
 en septiembre (−7,5 %, gana en el 88 % de las ventanas: Fiestas Patrias), pero se mantiene
-el resto del año. Sumar interferiados y vacaciones escolares no agrega: las vacaciones son
-aproximadas y se parecen mucho al ciclo anual que el modelo ya tiene.
+el resto del año. En esa medición, sumar interferiados y vacaciones escolares no agregaba,
+pero las vacaciones estaban mal fechadas: con las fechas reales sí agregan (ver
+[más abajo](#las-vacaciones-escolares-con-las-fechas-reales)).
 
 **La circulación viral no ayuda con el total de atenciones.** Ningún hospital mejora de
 forma consistente, y los que ganan un invierno no son los que ganan el siguiente: la
@@ -80,6 +85,71 @@ infecciones respiratorias, no el total (Satia y otros, 2020; ver
 
 Las dos conclusiones son útiles: un resultado negativo bien medido le ahorra trabajo a
 quien venga después.
+
+### Las vacaciones escolares, con las fechas reales
+
+La primera versión del calendario suponía vacaciones de invierno del 12 al 26 de julio
+todos los años. Las fechas reales fueron otras, y distintas según la región:
+
+| Año | Receso de invierno en la mayoría de las regiones | Otras regiones |
+|---|---|---|
+| 2022 | 30 de junio al 22 de julio (adelantado y extendido con dos semanas de aviso) | Aysén y Magallanes, 11 al 29 de julio |
+| 2023 | 3 al 14 de julio | Tarapacá, 10 al 21; Aysén y Magallanes, hasta el 21 |
+| 2024 | 24 de junio al 5 de julio | Arica y Parinacota y Tarapacá, 8 al 19 de julio; Magallanes, 1 al 19; Aysén, 8 al 26 |
+| 2025 | 23 de junio al 4 de julio | Arica y Parinacota y Tarapacá, 7 al 18 de julio; Magallanes, 30 de junio al 18 de julio; Aysén, 7 al 25 |
+| 2026 | 22 de junio al 3 de julio | Los Lagos, 6 al 17 de julio; Arica y Parinacota y Tarapacá, 13 al 24; Magallanes, 29 de junio al 17 de julio; Aysén, 6 al 24 |
+
+En los tres inviernos del backtest, la variable marcó semanas con clases en casi todo el
+país. En diciembre de 2026 se transcribieron las fechas oficiales por región y se repitió
+la comparación en los 40 hospitales con más atenciones (ventanas de 4 semanas, hasta 36
+por hospital, datos al 30 de noviembre de 2026). Cada fila es el Armónico más las variables
+indicadas, frente al Armónico solo:
+
+| Variables | Cambio mediano de la pérdida P80 | Ventanas ganadas | Mejora / empeora / sin diferencia |
+|---|---|---|---|
+| Feriados | −3,3 % | 65 % | 16 / 0 / 24 |
+| Feriados, interferiados y vacaciones aproximadas | −3,8 % | 62 % | 9 / 0 / 31 |
+| Feriados, interferiados y vacaciones oficiales (`ArmónicoCalendario`) | **−10,7 %** | **69 %** | **23** / 0 / 17 |
+| Feriados y vacaciones oficiales | −10,3 % | 70 % | 24 / 0 / 16 |
+| Feriados y solo el receso de invierno oficial | −6,4 % | 65 % | 18 / 0 / 22 |
+
+**Con las fechas reales, las vacaciones escolares sí ayudan, y más que los feriados.**
+Frente a `ArmónicoFeriados`, el calendario con fechas oficiales baja la pérdida P80 un 7,8 %
+(mediana), mejora de forma consistente en 13 hospitales y no empeora en ninguno; con las
+fechas aproximadas mejoraba en 3. La pérdida sumada de todas las ventanas baja un 13,6 %
+frente al Armónico, y lo real quedó bajo el P80 en el 80,4 % de las semanas (79,2 % sin
+regresor): el intervalo mejora sin dejar de estar calibrado.
+
+Qué se ve en el detalle:
+
+- **El tamaño del efecto.** Una semana completa de receso de invierno baja las atenciones
+  cerca de un 13 % (mediana de los hospitales). Con las fechas aproximadas el modelo
+  estimaba un 2 %: medía semanas con clases.
+- **Las fechas aproximadas sirven de control.** Son las mismas variables con las semanas
+  equivocadas, y no mejoran. En las ventanas de julio empeoraban la pérdida un 22 %.
+- **La ganancia se concentra en julio y agosto** (la pérdida baja un 27 % y un 24 % frente
+  a los feriados), pero aparece casi todo el año: al explicar la caída del receso, el ciclo
+  anual se ajusta mejor. En las ventanas de junio, las que pronostican el inicio del
+  receso, no hay ganancia.
+- **El receso de invierno explica parte.** El resto viene de fechar bien el verano: las
+  clases terminan a comienzos de diciembre y empiezan en la primera semana de marzo, no el
+  20 de diciembre ni el 28 de febrero.
+- **Los interferiados no agregan** a los feriados y las vacaciones.
+
+Límites de esta medición:
+
+- **El receso se conoce de antemano casi siempre.** Los calendarios de 2024 a 2027 se
+  fijaron en noviembre o diciembre del año anterior, y el backtest solo usa esos años. En
+  2022 el receso se adelantó con dos semanas de aviso; un cambio así no se puede anticipar.
+- **Es el total de atenciones.** El efecto debería ser mayor en la urgencia pediátrica y en
+  las causas respiratorias, que la copia semanal todavía no trae.
+- **Horizonte de 4 semanas y hospitales grandes.** Falta medirlo a 26 semanas, en
+  establecimientos pequeños y como miembro de Ensamble, igual que los feriados.
+- **Antofagasta fija el receso por establecimiento**: la tabla usa las fechas de la mayoría
+  (2025 y 2026) y la ventana aproximada donde no se pudo confirmar (2024).
+
+Lo reproduce `experiments/calendario_escolar.py`. Las fechas, sus fuentes y sus dudas están
+en `src/urgencias_core/features/_data/` (la tabla y su `README`).
 
 ## Por qué un intervalo más angosto o más bajo puede ser peor
 
@@ -147,6 +217,7 @@ ventanas y el backtest semana a semana (ver la sección anterior).
 ```bash
 urg-forecast pronosticar 24-105 -m ArmonicoFeriados -m Armonico   # pronóstico con y sin
 urg-forecast comparar 24-105 -m ArmonicoFeriados                  # ¿mejora acá? 36 ventanas
+urg-forecast comparar 24-105 -m ArmonicoCalendario                # con las vacaciones de su región
 ```
 
 **En Python.** [`examples/04_regresor_externo.py`](https://github.com/nicoveraz/urg-forecast-core/blob/main/examples/04_regresor_externo.py)
@@ -185,7 +256,9 @@ Antes de concluir que sirve:
 - **Muchos establecimientos, no uno.** Con 40 hospitales y un umbral de 5 %, unos dos
   saldrán "mejora" o "empeora" por azar. Un regresor útil mejora en muchos.
 - **Lo que ya explica la estación.** Una variable que sube y baja cada año igual que las
-  atenciones (temperatura, vacaciones) puede no agregar nada al ciclo anual.
+  atenciones (la temperatura, por ejemplo) puede no agregar nada al ciclo anual.
+- **Fechas exactas.** Una variable que marca las semanas equivocadas parece inútil aunque
+  el efecto exista: pasó con las vacaciones escolares hasta que se usaron las fechas reales.
 - **Documenta el resultado**, aunque sea negativo.
 
 Si gana, se registra como modelo opcional en `models/registry.py` y se suma a

@@ -307,11 +307,14 @@ antemano y sirven también para las semanas que se pronostican (regresor `calend
 
 - `ArmónicoFeriados`: cuántos feriados caen en día hábil esa semana.
 - `ArmónicoCalendario`: además, los interferiados y la fracción de la semana en vacaciones
-  escolares.
+  escolares, con las fechas oficiales de la región del establecimiento.
 
 **Los feriados sí mejoran el pronóstico:** en 39 de los 40 hospitales con más atenciones
 baja la pérdida P80 (−2,9 % en la mediana), y en 19 la mejora es consistente por sí sola.
-El calendario completo no agrega más. Detalle y método en [Regresores](regresores.md).
+**Las vacaciones escolares mejoran más**, siempre que se usen las fechas reales de cada
+región: el calendario completo baja la pérdida P80 un 10,7 % (mediana) y mejora de forma
+consistente en 23 de 40 hospitales, sin empeorar en ninguno. Con fechas aproximadas no
+agregaba nada. Detalle y método en [Regresores](regresores.md).
 
 ### ArmónicoFluNet y ArmónicoFluNetProy
 
