@@ -267,7 +267,8 @@ print(corrida.scores().groupby("model")[cols].mean())
 ## Probarlo
 
 **En la demo.** La sección 4 de cada establecimiento, "¿Mejora con información externa?",
-tiene tres botones: Feriados, Virus respiratorios y Virus proyectados. Cada uno muestra un
+tiene cuatro botones: Feriados, Feriados y vacaciones (con el calendario escolar de la
+región del establecimiento), Virus respiratorios y Virus proyectados. Cada uno muestra un
 gráfico que compara el Armónico solo (línea punteada) con el Armónico más ese regresor
 (línea de color y su banda hasta P80), sin la calibración de intervalos, para que la única
 diferencia sea el regresor. El texto bajo el gráfico dice cuánto cambian las próximas

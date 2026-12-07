@@ -44,7 +44,12 @@ MIN_MEDIAN_WEEKLY = 10  # skip establishments with almost no activity
 REG_TOP = 40  # busiest establishments analysed (each takes a few minutes)
 REG_HORIZON, REG_WINDOWS, REG_STEP = 4, 36, 4
 REG_BASE = "Armónico"
-REG_CANDIDATES = ("ArmónicoFeriados", "ArmónicoFluNet", "ArmónicoFluNetProy")
+REG_CANDIDATES = (
+    "ArmónicoFeriados",
+    "ArmónicoCalendario",
+    "ArmónicoFluNet",
+    "ArmónicoFluNetProy",
+)
 POSITIVITY_WEEKS_SHOWN = 156
 # Other --criterio values whose backtest score each demo detail carries (p80 is always there).
 CRITERIA_DEMO = {
@@ -118,11 +123,20 @@ def _positivity(out_dir: str) -> pd.DataFrame | None:
     return _POSITIVITY
 
 
-def regressor_block(weekly: pd.DataFrame, out_dir: str) -> dict:
+def _region(name: str) -> str | None:
+    """The school-calendar region for a DEIS region name (None: the most common calendar)."""
+    from urgencias_core.features.calendar import school_region
+
+    return school_region(name) if name else None
+
+
+def regressor_block(weekly: pd.DataFrame, out_dir: str, region: str = "") -> dict:
     """Forecasts of Armónico with and without each example regressor, for the demo toggles.
 
     Raw quantiles (no calibration) so the only difference between the lines is the
-    regressor. ``valores`` holds what each model assumed for the forecast weeks.
+    regressor. ``valores`` holds what each model assumed for the forecast weeks: counts of
+    days for the calendar (school holidays as days of the week without classes, from the
+    calendar of ``region``) and percentages for the positivity.
     """
     from urgencias_core.models.exogenous import HarmonicExogenous, HarmonicFluNet
     from urgencias_core.models.harmonic import HarmonicRegression
@@ -134,7 +148,11 @@ def regressor_block(weekly: pd.DataFrame, out_dir: str) -> dict:
     models: dict = {
         "Armónico": HarmonicRegression,
         "ArmónicoFeriados": lambda: HarmonicExogenous.from_regressor(calendar(), ["holidays"]),
+        "ArmónicoCalendario": lambda: HarmonicExogenous.from_regressor(
+            calendar(region=_region(region))
+        ),
     }
+    scales = {"school_holiday": 7, "flu": 100, "rsv": 100}  # share of the week -> days; %
     pos = _positivity(out_dir)
     if pos is not None:
         models["ArmónicoFluNet"] = lambda: HarmonicFluNet(positivity=pos)
@@ -155,9 +173,8 @@ def regressor_block(weekly: pd.DataFrame, out_dir: str) -> dict:
         if hasattr(m, "regressor_path"):
             path = m.regressor_path(spec)
             cols = [c for c in path.columns if c != "timestamp"]
-            scale = 1 if name == "ArmónicoFeriados" else 100  # positivity in %
             item["valores"] = [
-                [str(t.date())] + [_round(scale * float(r[c])) for c in cols]
+                [str(t.date())] + [_round(scales.get(c, 1) * float(r[c])) for c in cols]
                 for t, (_, r) in zip(path["timestamp"], path.iterrows(), strict=True)
             ]
             item["columnas"] = cols
@@ -228,7 +245,7 @@ def forecast_one(code: str, out_dir: str, cache_dir: str) -> dict:
         "semanas_backtest": res.backtest_weeks,
         "escala": {k: _round(v) for k, v in res.interval_scale.items()},
         "analisis": analysis_block(weekly),
-        "regresores": regressor_block(weekly, out_dir),
+        "regresores": regressor_block(weekly, out_dir, entry["r"]),
     }
     (Path(out_dir) / "demo" / f"{code}.json").write_text(
         json.dumps(detail, ensure_ascii=False, separators=(",", ":"))
@@ -307,11 +324,12 @@ def backtest_detail(run, names: list[str]) -> list[dict]:
     return out
 
 
-def compare_one(code: str, out_dir: str, cache_dir: str) -> dict:
+def compare_one(code: str, out_dir: str, cache_dir: str, region: str = "") -> dict:
     """Paired comparison of the regressor candidates against the base for one establishment.
 
     One backtest feeds both the comparisons and the week-by-week detail (``detalle``),
-    which :func:`regressor_example` writes to its own file.
+    which :func:`regressor_example` writes to its own file. ``region`` (as DEIS writes it)
+    chooses the school calendar of ``ArmónicoCalendario``.
     """
     warnings.filterwarnings("ignore")
     from urgencias_core.data.flunet import load_flunet, weekly_positivity
@@ -327,7 +345,7 @@ def compare_one(code: str, out_dir: str, cache_dir: str) -> dict:
     df = df[(df["year"] >= 2022) & ~df["year"].isin(COVID_EXCLUDE_YEARS)]
     weekly = weekly_series(df, code)
     pos = weekly_positivity(load_flunet(cache_dir=cache_dir, base_url=base, max_age_hours=1e9))
-    models = available_models()
+    models = available_models(_region(region))
     fixed = {  # same models as the registry, with the positivity already loaded
         "ArmónicoFluNet": lambda: HarmonicFluNet(positivity=pos),
         "ArmónicoFluNetProy": lambda: HarmonicFluNet(positivity=pos, **FLUNET_PROY),
@@ -403,7 +421,9 @@ def regressor_example(salida: Path, workers: int, top: int) -> int:
     detail_dir.mkdir(parents=True, exist_ok=True)
     results = []
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        futs = {pool.submit(compare_one, c, str(salida), str(local)): c for c in codes}
+        futs = {
+            pool.submit(compare_one, c, str(salida), str(local), names[c]["r"]): c for c in codes
+        }
         for i, fut in enumerate(as_completed(futs), 1):
             code = futs[fut]
             try:
