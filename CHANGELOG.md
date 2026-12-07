@@ -22,6 +22,10 @@ API puede cambiar entre versiones menores).
   certificado TLS vencido. El flujo `datos` acepta ese certificado, y ningún otro, por su
   clave pública; el resto de la cadena es válido. El paquete no cambia: `--fuente deis`
   sigue verificando el certificado y falla hasta que el DEIS lo renueve.
+- **La medición de temperatura, lluvia y MP2,5 se repitió con el invierno de 2026** en las
+  series respiratoria y pediátrica, que en la 0.6.0 llegaban a diciembre de 2025. El
+  resultado no cambia: ninguna mejora el pronóstico. `docs/regresores.md` trae la tabla
+  con 36 ventanas para las tres series.
 
 ## [0.6.0] - 2026-12-07
 

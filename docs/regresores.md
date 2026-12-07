@@ -157,8 +157,8 @@ en `src/urgencias_core/features/_data/` (la tabla y su `README`).
 Las tres siguen el ciclo anual, que el Armónico ya explica. Lo que puede aportar un
 regresor es la desviación: una semana más fría, más lluviosa o con más humo que lo usual
 para esa época. Se midió en diciembre de 2026 con los mismos 40 hospitales y el mismo
-backtest (ventanas de 4 semanas, pérdida P80, prueba de signos por hospital), para el total
-de atenciones, las causas respiratorias y los menores de 15 años.
+backtest (36 ventanas de 4 semanas, tres inviernos, pérdida P80, prueba de signos por
+hospital), para el total de atenciones, las causas respiratorias y los menores de 15 años.
 
 - **Temperatura media y lluvia** de la comuna del hospital, por semana DEIS, de la API
   histórica de Open-Meteo (reanálisis ERA5, celdas de unos 25 km).
@@ -177,25 +177,28 @@ hospitales que mejoran / empeoran / sin diferencia.
 
 | Variante | Total | Respiratorias | Menores de 15 años |
 |---|---|---|---|
-| Temperatura, rezago 1 | −0,0 % · 51 % · 0 / 1 / 39 | −0,0 % · 49 % · 0 / 1 / 37 | −0,0 % · 51 % · 1 / 0 / 34 |
-| Temperatura, rezago 2 | +0,1 % · 49 % · 2 / 1 / 37 | +0,1 % · 48 % · 0 / 2 / 36 | −0,1 % · 53 % · 0 / 1 / 34 |
-| Temperatura y lluvia, rezago 1 | −0,1 % · 50 % · 2 / 3 / 35 | +0,2 % · 49 % · 0 / 1 / 37 | −0,4 % · 53 % · 2 / 0 / 33 |
-| Temperatura, oráculo | +0,2 % · 49 % · 1 / 0 / 39 | +0,1 % · 49 % · 0 / 1 / 37 | +0,0 % · 51 % · 0 / 0 / 35 |
-| Temperatura y lluvia, oráculo | −0,3 % · 50 % · 1 / 0 / 39 | +1,0 % · 45 % · 1 / 3 / 34 | −0,1 % · 51 % · 0 / 1 / 34 |
-| MP2,5, rezago 1 | +0,8 % · 44 % · 1 / 7 / 24 | +0,2 % · 46 % · 2 / 0 / 28 | +0,4 % · 45 % · 0 / 3 / 24 |
-| MP2,5, rezago 2 | +0,2 % · 44 % · 1 / 6 / 25 | +0,3 % · 45 % · 1 / 2 / 27 | +0,5 % · 46 % · 2 / 1 / 24 |
-| MP2,5, oráculo | +0,2 % · 48 % · 0 / 0 / 32 | +0,2 % · 45 % · 0 / 1 / 29 | +0,1 % · 51 % · 0 / 0 / 27 |
+| Temperatura, rezago 1 | −0,0 % · 51 % · 2 / 1 / 37 | +0,1 % · 49 % · 0 / 1 / 39 | −0,0 % · 51 % · 1 / 0 / 36 |
+| Temperatura, rezago 2 | +0,2 % · 48 % · 0 / 1 / 39 | −0,1 % · 51 % · 0 / 2 / 38 | +0,1 % · 51 % · 1 / 0 / 36 |
+| Temperatura y lluvia, rezago 1 | +0,1 % · 50 % · 3 / 2 / 35 | +0,7 % · 47 % · 0 / 3 / 37 | −0,2 % · 52 % · 1 / 0 / 36 |
+| Temperatura, oráculo | +0,2 % · 48 % · 0 / 0 / 40 | +0,4 % · 47 % · 0 / 1 / 39 | +0,1 % · 50 % · 0 / 0 / 37 |
+| Temperatura y lluvia, oráculo | +0,9 % · 49 % · 2 / 0 / 38 | +1,5 % · 44 % · 0 / 3 / 37 | −0,4 % · 50 % · 0 / 1 / 36 |
+| MP2,5, rezago 1 | +0,8 % · 43 % · 2 / 9 / 21 | +0,6 % · 45 % · 1 / 3 / 28 | +0,6 % · 43 % · 0 / 4 / 25 |
+| MP2,5, rezago 2 | +0,3 % · 43 % · 0 / 5 / 27 | +0,3 % · 45 % · 1 / 3 / 28 | +0,3 % · 45 % · 1 / 3 / 25 |
+| MP2,5, oráculo | +0,2 % · 48 % · 1 / 1 / 30 | +0,3 % · 44 % · 0 / 1 / 31 | +0,0 % · 51 % · 0 / 0 / 29 |
+
+En menores de 15 años quedan fuera los hospitales con menos de 50 atenciones semanales de
+ese grupo.
 
 **Ninguna mejora.** Todas ganan cerca de la mitad de las ventanas, que es lo que da el
-azar, y los hospitales con veredicto `mejora` son los uno o dos de cada 40 que se esperan
+azar, y los hospitales con veredicto `mejora` son a lo más tres de 40, los que se esperan
 sin efecto alguno. En las ventanas de invierno tampoco: el cambio mediano queda entre
-−1,3 % y +2,1 %. El MP2,5 con rezago empeora el total en 7 hospitales. Ni en Coyhaique,
-Osorno o Temuco, donde el humo de leña multiplica el MP2,5 por diez en invierno, el
-oráculo mejora las atenciones respiratorias.
+−0,8 % y +1,2 %. El MP2,5 con una semana de rezago empeora el total en 9 hospitales. Ni en
+Coyhaique, Osorno o Temuco, donde el humo de leña multiplica el MP2,5 por diez en
+invierno, el oráculo mejora las atenciones respiratorias.
 
 **Por qué.** El efecto existe, pero es chico frente al error del pronóstico. Ajustado sobre
 toda la serie, una semana 1 °C más cálida que lo usual trae un 0,7 % más de atenciones
-totales y un 1,2 % más de respiratorias (mediana de los hospitales; el signo se invierte
+totales y un 0,8 % más de respiratorias (mediana de los hospitales; el signo se invierte
 dos semanas después), y 10 mm más de lluvia, un 0,7 % menos. La temperatura semanal se
 desvía de lo usual 1,4 °C en una semana típica, así que mueve las atenciones cerca de un
 1 %, cuando el error habitual a 4 semanas es varias veces mayor. El frío y el humo del
@@ -203,9 +206,6 @@ invierno ya están en el ciclo anual.
 
 **Lo que esta medición no cubre.**
 
-- **Las series por causa llegan a diciembre de 2025** (26 ventanas, dos inviernos): el
-  servidor del DEIS dejó de entregar el archivo de 2026 mientras se hacía la medición. El
-  total usa datos hasta noviembre de 2026 (36 ventanas, tres inviernos).
 - **Es semanal.** Una ola de calor, un temporal o un episodio crítico de dos días pueden
   mover las atenciones de esos días sin que se note en la semana.
 - **ERA5 no es una estación.** Suaviza el clima local, sobre todo en la costa y los valles.
@@ -213,7 +213,8 @@ invierno ya están en el ciclo anual.
   publicado en su momento, y una estación por ciudad.
 
 No se agregó ninguna de las tres al paquete. Lo reproducen `experiments/temperatura.py` y
-`experiments/mp25.py`, que descargan los datos (sin clave) y corren la comparación.
+`experiments/mp25.py`, que descargan los datos (sin clave) y corren la comparación sobre
+la copia semanal.
 
 ## Por qué un intervalo más angosto o más bajo puede ser peor
 

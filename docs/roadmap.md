@@ -69,10 +69,6 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   diarios. Mismo estándar: `Regressor` y `compare_models` en varios establecimientos, con la
   fuente pública y su atraso confirmados. **Primera contribución:** un `Regressor` nuevo
   con su comparación documentada, aunque el resultado sea negativo.
-- **Repetir las mediciones por causa con 2026.** Temperatura y MP2,5 se midieron en las
-  series respiratoria y pediátrica solo hasta diciembre de 2025 (dos inviernos). Cuando la
-  copia semanal traiga las series, repetir `experiments/temperatura.py` y
-  `experiments/mp25.py` con un invierno más.
 - **Mantener y afinar el calendario escolar.** Las fechas oficiales por región cubren
   2022-2027 (`features/_data/calendario_escolar.csv`). Cada diciembre hay que agregar el año
   siguiente desde las resoluciones que enlaza el Mineduc. Queda por confirmar el receso de
