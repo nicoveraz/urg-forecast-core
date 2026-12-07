@@ -22,6 +22,11 @@ written as CSV. Not part of the installed package.
 
     uv run python experiments/calendario_escolar.py --espejo CARPETA --out resultados/
 
+The verdict of one establishment (a sign test over its 36 windows) depends on where the
+windows fall. ``--quitar N`` drops the last N weeks of every series, which moves every
+window N weeks back: running it with 0, 1, 2 and 3 gives the four possible positions of
+4-week windows taken 4 weeks apart. ``--variantes`` limits the candidates, to save time.
+
 ``CARPETA`` holds the weekly mirror files (``diario.parquet``, ``establecimientos.csv``,
 ``meta.json``) from the repository's ``datos`` branch.
 """
@@ -43,7 +48,6 @@ VARIANTS = {  # name -> columns added to the Armónico
     "Vacaciones": ("holidays", "school_holiday"),
     "Invierno": ("holidays", "winter_break"),
 }
-CANDIDATES = [f"{v}{s}" for v in VARIANTS for s in ("Aprox", "Oficial")]
 BREAK_MONTHS = (6, 7)
 
 
@@ -57,10 +61,10 @@ def _table(region: str | None, exact: bool) -> pd.DataFrame:
     return table.assign(winter_break=table["school_holiday"].where(winter, 0.0))
 
 
-def one(args: tuple[str, str, str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def one(args: tuple[str, str, str, int, tuple[str, ...]]) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Per base, candidate and part (all windows, break windows): the paired statistics;
     plus the P80 loss of every model on every window."""
-    code, region, cache = args
+    code, region, cache, drop, variants = args
     warnings.filterwarnings("ignore")
     from urgencias_core.data.mirror import mirror_rows
     from urgencias_core.data.series import COVID_EXCLUDE_YEARS, weekly_series
@@ -73,21 +77,24 @@ def one(args: tuple[str, str, str]) -> tuple[pd.DataFrame, pd.DataFrame]:
     df = mirror_rows({code}, cache_dir=cache, base_url="", max_age_hours=1e9)
     df = df[(df["year"] >= 2022) & ~df["year"].isin(COVID_EXCLUDE_YEARS)]
     weekly = weekly_series(df, code)
+    if drop:
+        weekly = weekly.iloc[:-drop]
     tables = {"Aprox": _table(None, False), "Oficial": _table(school_region(region), True)}
 
     def exo(table: pd.DataFrame, cols: tuple[str, ...]):
         return lambda: HarmonicExogenous(table, cols, known_future=True)
 
     models = {"Armónico": HarmonicRegression, "Feriados": exo(tables["Oficial"], ("holidays",))}
-    for variant, cols in VARIANTS.items():
+    candidates = [f"{v}{s}" for v in variants for s in tables]
+    for variant in variants:
         for suffix, table in tables.items():
-            models[f"{variant}{suffix}"] = exo(table, cols)
+            models[f"{variant}{suffix}"] = exo(table, VARIANTS[variant])
     scores = backtest(weekly, models, HORIZON, WINDOWS, STEP).scores()
     if scores.empty:
         return pd.DataFrame(), pd.DataFrame()
     rows = []
     for base in BASES:
-        others = [c for c in ("Feriados", *CANDIDATES) if c != base]
+        others = [c for c in ("Feriados", *candidates) if c != base]
         for cand, cmp in compare_scores(scores, base, others, HORIZON).items():
             w = cmp.windows
             targets = [pd.to_datetime(w["origin"]) + pd.Timedelta(weeks=k) for k in range(1, 5)]
@@ -122,6 +129,8 @@ def main() -> int:
     ap.add_argument("--top", type=int, default=40, help="hospitales con más atenciones")
     ap.add_argument("--codigos", type=Path, help="archivo con los códigos a usar, en vez de --top")
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--quitar", type=int, default=0, help="semanas finales que se descartan")
+    ap.add_argument("--variantes", nargs="+", choices=list(VARIANTS), default=list(VARIANTS))
     args = ap.parse_args()
 
     codes = args.codigos.read_text().split() if args.codigos else busiest(args.espejo, args.top)
@@ -132,13 +141,20 @@ def main() -> int:
         # mirror_rows reads <cache>/espejo/; point it at the local copy, no download
         (Path(cache) / "espejo").symlink_to(Path(args.espejo).resolve())
         with ProcessPoolExecutor(args.workers) as pool:
-            parts = list(pool.map(one, [(c, region.get(c, ""), cache) for c in codes]))
+            jobs = [
+                (c, region.get(c, ""), cache, args.quitar, tuple(args.variantes)) for c in codes
+            ]
+            parts = list(pool.map(one, jobs))
     res = pd.concat([p[0] for p in parts], ignore_index=True)
     res.to_csv(args.out / "comparaciones.csv", index=False)
     pd.concat([p[1] for p in parts]).to_csv(args.out / "puntajes_por_ventana.csv", index=False)
 
     n = res["code"].nunique()
-    lines = [f"{n} hospitales, ventanas de {HORIZON} semanas, hasta {WINDOWS} por hospital"]
+    scores = pd.concat([p[1] for p in parts])
+    lines = [
+        f"{n} hospitales, ventanas de {HORIZON} semanas, hasta {WINDOWS} por hospital; "
+        f"orígenes del {scores['origin'].min():%Y-%m-%d} al {scores['origin'].max():%Y-%m-%d}"
+    ]
     lines.append(
         "hospitales por región: "
         + res.drop_duplicates("code")["region"].value_counts().to_string().replace("\n", "; ")
@@ -156,7 +172,6 @@ def main() -> int:
                     f"mejora {v.get('mejora', 0)} / empeora {v.get('empeora', 0)} / "
                     f"sin diferencia {v.get('sin diferencia', 0)}"
                 )
-    scores = pd.concat([p[1] for p in parts])
     total = scores.groupby("model", sort=False)[["qloss_80", "covered", "n"]].sum()
     lines.append("\npérdida P80 total frente a Armónico y semanas bajo el P80")
     for model, r in total.iterrows():

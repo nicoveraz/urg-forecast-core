@@ -310,11 +310,13 @@ antemano y sirven también para las semanas que se pronostican (regresor `calend
   escolares, con las fechas oficiales de la región del establecimiento.
 
 **Los feriados sí mejoran el pronóstico:** en 39 de los 40 hospitales con más atenciones
-baja la pérdida P80 (−2,9 % en la mediana), y en 19 la mejora es consistente por sí sola.
+baja la pérdida P80 (−2,9 % en la mediana), y en 19 la mejora es consistente por sí sola
+(entre 6 y 21 según dónde caigan las ventanas).
 **Las vacaciones escolares mejoran más**, siempre que se usen las fechas reales de cada
-región: el calendario completo baja la pérdida P80 un 10,7 % (mediana) y mejora de forma
-consistente en 23 de 40 hospitales, sin empeorar en ninguno. Con fechas aproximadas no
-agregaba nada. Detalle y método en [Regresores](regresores.md).
+región: el calendario completo baja la pérdida P80 cerca de un 10 % (mediana) y no empeora
+en ningún hospital. Los hospitales donde la mejora es consistente por sí sola van de 11 a
+22 de 40 según dónde caigan las ventanas del backtest. Con fechas aproximadas no agregaba
+nada. Detalle y método en [Regresores](regresores.md).
 
 ### ArmónicoFluNet y ArmónicoFluNetProy
 

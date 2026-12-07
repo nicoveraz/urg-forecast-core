@@ -42,14 +42,21 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   en 40 hospitales empeoró la pérdida P80 en la mayoría, así que quedó desactivado por
   defecto (ver [Calibrar los intervalos](modelos.md#calibrar-los-intervalos)). Falta una calibración que también
   angoste, por horizonte o conformal, y que rinda mejor que no calibrar.
+- **Un veredicto por establecimiento más estable.** `compare_models` decide `mejora` o
+  `empeora` con una prueba de signos sobre 36 ventanas, y un regresor que gana dos de cada
+  tres queda justo en el umbral: con el calendario escolar, los hospitales con `mejora` van
+  de 11 a 22 según la semana en que se corra (ver
+  [Regresores](regresores.md#el-veredicto-depende-de-las-ventanas)). Falta una prueba
+  que use también el tamaño de la diferencia o las cuatro posiciones de las ventanas, sin
+  contar dos veces las semanas que comparten.
 - **Un ensamble mejor.** Ensamble pronostica por defecto porque rindió más que elegir un
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
   probar otros miembros (TBATS, ArmónicoFeriados) o pesos sacados del backtest, siempre
   frente a la mediana simple de los tres actuales.
-- **Feriados y vacaciones escolares en los modelos por defecto.** `ArmónicoFeriados` mejoró
-  la pérdida P80 en 19 de los 40 hospitales con más atenciones y no empeoró en ninguno;
-  `ArmónicoCalendario`, con las vacaciones escolares de cada región, mejoró en 23 y bajó la
-  pérdida un 10,7 % en la mediana (ver [Regresores](regresores.md)). Hoy son opcionales.
+- **Feriados y vacaciones escolares en los modelos por defecto.** `ArmónicoFeriados` baja
+  la pérdida P80 cerca de un 3 % en la mediana de los 40 hospitales con más atenciones, y
+  `ArmónicoCalendario`, con las vacaciones escolares de cada región, cerca de un 10 %;
+  ninguno empeora en ningún hospital (ver [Regresores](regresores.md)). Hoy son opcionales.
   Antes de sumarlos a los modelos por defecto falta evaluarlos a 26 semanas (el horizonte
   por defecto), en establecimientos pequeños (SAPU, SUR) y como miembros de Ensamble.
 - **Granularidad diaria.** Todo es semanal. Pasar a diario exige revisar el rezago con que
