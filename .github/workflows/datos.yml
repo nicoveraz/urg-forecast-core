@@ -43,34 +43,6 @@ jobs:
           rm -f data/external/deis_cache/AtencionesUrgencia${y}.zip
           rm -f data/external/deis_cache/AtencionesUrgencia$((y-1)).zip
 
-      # TEMPORARY. repositoriodeis.minsal.cl has served an expired certificate since
-      # 2026-12-05 (CN=*.minsal.cl, serial D8B698E0CBDF4E9B4968722C64F41E62); the rest of
-      # MINSAL already uses the renewed one. Its chain is valid except for the date, so
-      # this step accepts that one certificate, and no other, by its public key, and
-      # leaves the files where the build looks for them. When DEIS installs the new
-      # certificate the key stops matching, these downloads fail with a warning and the
-      # build downloads as usual: remove this step then.
-      - name: Download from DEIS despite its expired certificate (temporary)
-        env:
-          DEIS_PIN: "sha256//k35tkCif2nPDDB83rOpBBXwgtTRlGM+IP5leoAfztcM="
-          DEIS_URL: "https://repositoriodeis.minsal.cl/SistemaAtencionesUrgencia"
-        run: |
-          y=$(date -u +%Y)
-          mkdir -p data/external/deis_cache
-          for year in $(seq 2021 "$y"); do
-            f="data/external/deis_cache/AtencionesUrgencia${year}.zip"
-            if [ -s "$f" ]; then continue; fi  # an older year already in the cache
-            if curl -sS -f -k --pinnedpubkey "$DEIS_PIN" --retry 2 -m 1800 \
-                -o "$f.part" "$DEIS_URL/AtencionesUrgencia${year}.zip" \
-                && unzip -tq "$f.part" >/dev/null; then
-              mv "$f.part" "$f"
-              echo "DEIS ${year}: $(stat -c %s "$f") bytes"
-            else
-              rm -f "$f.part"
-              echo "::warning::DEIS ${year}: no se pudo descargar con el certificado fijado; lo intenta la construcción."
-            fi
-          done
-
       - name: Build the mirror (one DEIS download per year)
         run: uv run python scripts/construir_datos.py espejo salida
 
