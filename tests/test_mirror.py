@@ -129,3 +129,33 @@ def test_buscar_uses_mirror(built, capsys) -> None:
     assert cli.main(["buscar", "frutillar", "--cache", str(built["cache"])]) == 0
     out = capsys.readouterr().out
     assert "24-115" in out and "Hospital" in out and "Frutillar" in out
+
+
+def test_build_refuses_to_lose_a_year(built, tmp_path, monkeypatch) -> None:
+    """A year that fails to download (not a 404 for the newest one) must stop the build:
+    the workflow would otherwise publish a copy that ends years earlier."""
+    zips = sorted(built["out"].parent.glob("AtencionesUrgencia*.zip"))
+    by_year = {int(p.stem[-4:]): p for p in zips}
+    last = max(by_year)
+
+    def download(broken: int, status: str):
+        def fake(year, cache_dir=None, client=None, **kw):
+            if year == broken or year not in by_year:
+                st = status if year == broken else "not_available"
+                return YearFetchResult(year=year, path=None, status=st, detail="certificado")
+            return YearFetchResult(year=year, path=by_year[year], status="cached")
+
+        return fake
+
+    monkeypatch.setattr(mirror_mod, "download_year", download(last, "error"))
+    with pytest.raises(mirror_mod.IncompleteMirror, match=f"{last}: error certificado"):
+        mirror_mod.build_mirror(tmp_path / "a", start_year=2021, end_year=last)
+    assert not (tmp_path / "a" / "diario.parquet").exists()
+
+    # a 404 in the middle also loses data; only the newest year may be unpublished
+    monkeypatch.setattr(mirror_mod, "download_year", download(last - 1, "not_available"))
+    with pytest.raises(mirror_mod.IncompleteMirror):
+        mirror_mod.build_mirror(tmp_path / "b", start_year=2021, end_year=last)
+    monkeypatch.setattr(mirror_mod, "download_year", download(last, "not_available"))
+    meta = mirror_mod.build_mirror(tmp_path / "c", start_year=2021, end_year=last)
+    assert meta["anios_deis"][-1] == last - 1

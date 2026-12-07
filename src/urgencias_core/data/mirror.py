@@ -98,33 +98,50 @@ def _year_totals(path: Path, year: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     return daily, pd.concat(meta)
 
 
+class IncompleteMirror(RuntimeError):
+    """A DEIS year could not be downloaded or read, so the mirror would lose it."""
+
+
 def build_mirror(
     out_dir: Path | str,
     start_year: int = 2021,
     end_year: int | None = None,
     cache_dir: Path | str = DEFAULT_CACHE_DIR,
 ) -> dict:
-    """Download DEIS years and write the mirror files to ``out_dir``. Returns meta."""
+    """Download DEIS years and write the mirror files to ``out_dir``. Returns meta.
+
+    Raises :class:`IncompleteMirror`, writing nothing, when a year cannot be downloaded or
+    read: the weekly workflow replaces the published copy with what this writes, and a copy
+    without its latest years is worse than last week's. The only year that may be missing
+    is the last one when DEIS has not published it yet (a 404, as in early January).
+    """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     end = end_year or datetime.now().year
-    daily_parts, meta_parts, years = [], [], []
+    daily_parts, meta_parts, years, failed = [], [], [], []
     with httpx.Client(timeout=180.0) as client:
         for year in range(start_year, end + 1):
             result = download_year(year, cache_dir=cache_dir, client=client)
             if result.path is None:
-                logger.warning("DEIS %d: %s; se omite.", year, result.status)
+                if result.status == "not_available" and year == end:
+                    logger.warning("DEIS %d: todavía no está publicado; se omite.", year)
+                else:
+                    failed.append(f"{year}: {result.status} {result.detail or ''}".strip())
                 continue
             try:
                 daily, meta = _year_totals(result.path, year)
             except (ValueError, KeyError) as exc:
-                logger.warning("DEIS %d: no se pudo leer (%s); se omite.", year, str(exc)[:80])
+                failed.append(f"{year}: no se pudo leer ({str(exc)[:80]})")
                 continue
             logger.info("DEIS %d: %s filas diarias", year, f"{len(daily):,}")
             daily_parts.append(daily)
             meta_parts.append(meta)
             years.append(year)
 
+    if failed:
+        raise IncompleteMirror(
+            "no se construye la copia porque quedaría incompleta; DEIS " + "; DEIS ".join(failed)
+        )
     daily = (
         pd.concat(daily_parts)
         .groupby(["facility_code", "date"], as_index=False)["count"]
@@ -241,6 +258,7 @@ def mirror_rows(
 
 __all__ = [
     "MIRROR_BASE_URL",
+    "IncompleteMirror",
     "MirrorUnavailable",
     "build_mirror",
     "canonical_code",
