@@ -43,11 +43,12 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
   probar otros miembros (TBATS, ArmónicoFeriados) o pesos sacados del backtest, siempre
   frente a la mediana simple de los tres actuales.
-- **Feriados en los modelos por defecto.** `ArmónicoFeriados` mejoró la pérdida P80 en 19 de
-  los 40 hospitales con más atenciones y no empeoró en ninguno (ver
-  [Regresores](regresores.md)), pero hoy es opcional. Antes de sumarlo a los modelos por
-  defecto falta evaluarlo a 26 semanas (el horizonte por defecto), en establecimientos
-  pequeños (SAPU, SUR) y como miembro de Ensamble.
+- **Feriados y vacaciones escolares en los modelos por defecto.** `ArmónicoFeriados` mejoró
+  la pérdida P80 en 19 de los 40 hospitales con más atenciones y no empeoró en ninguno;
+  `ArmónicoCalendario`, con las vacaciones escolares de cada región, mejoró en 23 y bajó la
+  pérdida un 10,7 % en la mediana (ver [Regresores](regresores.md)). Hoy son opcionales.
+  Antes de sumarlos a los modelos por defecto falta evaluarlos a 26 semanas (el horizonte
+  por defecto), en establecimientos pequeños (SAPU, SUR) y como miembros de Ensamble.
 - **Granularidad diaria.** Todo es semanal. Pasar a diario exige revisar el rezago con que
   el DEIS completa cada día.
 
@@ -62,6 +63,29 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   primero que la fuente es pública y cuánto tarda en publicarse, y cuidar que la variable
   no repita lo que el ciclo anual ya explica. **Primera contribución:** un `Regressor` nuevo
   con su comparación documentada, aunque el resultado sea negativo.
+- **Mantener y afinar el calendario escolar.** Las fechas oficiales por región cubren
+  2022-2027 (`features/_data/calendario_escolar.csv`). Cada diciembre hay que agregar el año
+  siguiente desde las resoluciones que enlaza el Mineduc. Queda por confirmar el receso de
+  Antofagasta en 2024 (se fija por establecimiento), agregar los años anteriores a 2022 si
+  se suma historia, y separar el receso de invierno del verano, que hoy comparten una sola
+  variable. Con las series pediátricas del primer punto de Datos, repetir la comparación
+  ahí. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
+
+### Fuentes candidatas
+
+Revisadas el 6 y 7 de diciembre de 2026. Ninguna está integrada; antes de usarlas hay que
+confirmar la licencia y medir el atraso real de publicación.
+
+| Variable | Fuente | Qué se confirmó | Qué falta |
+|---|---|---|---|
+| Temperatura y lluvia diarias | Dirección Meteorológica de Chile, servicios web JSON de `climatologia.meteochile.gob.cl` (catastro de estaciones, resumen diario, históricos de temperatura diaria) | existen y publican por estación; cada llamada pide un correo registrado y un token | términos de uso, atraso |
+| Temperatura diaria por coordenadas | Open-Meteo, API histórica (reanálisis ERA5, desde 1940) | no pide clave; datos con licencia CC BY 4.0; 5 días de atraso | cuánto suaviza lo local (celdas de 0,25°); el uso gratuito es no comercial |
+| MP2,5 | SINCA, Ministerio del Medio Ambiente (`sinca.mma.gob.cl`) | estaciones con representatividad poblacional en Puerto Montt (Alerce, Mirasol), Puerto Varas y Osorno | formato de descarga por estación, diferencia entre dato preliminar y validado, licencia |
+| Virus respiratorios | ISP, informes semanales de circulación de virus respiratorios (`ispch.gob.cl`) | informe semanal en PDF por semana epidemiológica | no se encontró una tabla descargable ni desglose regional; FluNet sigue siendo la única serie en datos |
+| Lesionados en siniestros de tránsito | CONASET, con datos de Carabineros | publica reportes; un estudio obtuvo las bases por solicitud | no se confirmó una base descargable con fecha diaria o semanal |
+
+La temperatura y el MP2,5 siguen el ciclo anual: lo esperable es que aporten, si aportan, en
+las series por causa (respiratorias) y como desviación respecto de lo normal para la semana.
 
 ## Operación y mantenimiento
 

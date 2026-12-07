@@ -7,6 +7,29 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- **Las vacaciones escolares usan las fechas oficiales de cada región**, no una ventana
+  fija. `calendar_features`, `weekly_calendar` y `regressors.calendar()` leen el receso de
+  invierno y el inicio y término de clases de 2022 a 2027 de las resoluciones de cada
+  Secretaría Regional Ministerial de Educación (`features.calendar.school_calendar()`). La
+  ventana anterior (12 al 26 de julio) no coincidió con el receso real de la mayoría de las
+  regiones en 2024, 2025 ni 2026. Para otros años se mantienen las ventanas aproximadas;
+  `CalendarConfig(exact_school_dates=False)` las usa siempre, como antes.
+- **`ArmónicoCalendario` usa el calendario escolar de la región del establecimiento** en
+  `pronosticar`, `demo` y `comparar`. Con las fechas reales baja la pérdida P80 un 10,7 %
+  frente al Armónico (mediana de 40 hospitales; mejora en 23 y no empeora en ninguno) y un
+  7,8 % frente a `ArmónicoFeriados`; con las aproximadas no agregaba nada. Ver
+  `docs/regresores.md` y `experiments/calendario_escolar.py`.
+
+### Agregado
+
+- `CalendarConfig(region=...)`, `regressors.calendar(region=...)` y
+  `resolve_models(names, region=...)` (también `available_models` y `extra_models`) para
+  elegir la región; sin ella se usa el calendario que comparte la mayoría de las regiones.
+  `features.calendar.school_region()` reconoce el nombre de la región como lo escribe el
+  DEIS.
+
 ### Corregido
 
 - **La copia semanal ya no se publica incompleta.** Si un año del DEIS no se podía descargar

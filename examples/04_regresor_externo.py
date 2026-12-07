@@ -48,6 +48,7 @@ TEMPERATURA = Regressor(
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--codigo", default="24-105")
+    p.add_argument("--region", default="Los Lagos", help="región del establecimiento")
     p.add_argument("--ventanas", type=int, default=36)
     p.add_argument("--offline", action="store_true", help="DEIS desde el snapshot incluido")
     p.add_argument("--salida", type=Path, default=Path("salida-ejemplos"))
@@ -68,8 +69,9 @@ def main(argv: list[str] | None = None) -> None:
         "FluNet, proyección (rezago 1)": lambda: HarmonicExogenous.from_regressor(
             virus, lag_weeks=1, future="forecast"
         ),
-        # El calendario se conoce: feriados, interferiados y vacaciones de la misma semana.
-        "Calendario": lambda: HarmonicExogenous.from_regressor(calendar()),
+        # El calendario se conoce: feriados, interferiados y vacaciones escolares de la
+        # región (cambian de una región y de un año a otro) en la misma semana.
+        "Calendario": lambda: HarmonicExogenous.from_regressor(calendar(region=a.region)),
     }
     resultados = compare_many(
         semanal, ("Armónico", HarmonicRegression), candidatos, origins=a.ventanas

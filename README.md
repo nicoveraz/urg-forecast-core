@@ -403,7 +403,7 @@ pronóstico con un botón.
 **1. Agregarlo.** Un `Regressor` es una tabla con `timestamp` (el lunes de cierre de cada
 semana DEIS) y una columna por variable, más las reglas de su fuente. Vienen dos:
 `flunet()` (positividad viral, 2 semanas de atraso) y `calendar()` (feriados,
-interferiados y vacaciones escolares, que se conocen de antemano). Uno propio se declara
+interferiados y vacaciones escolares de la región, que se conocen de antemano). Uno propio se declara
 igual, y `HarmonicExogenous.from_regressor` lo suma al Armónico:
 
 ```python
@@ -511,7 +511,8 @@ atenciones en ninguno de forma consistente. Las dos cosas son resultados.
 **Calendario chileno.** `urgencias_core.features.calendar_features` (por día) y
 `weekly_calendar` (por semana DEIS) construyen variables de feriados, interferiados,
 calendario escolar y eventos regionales; `regressors.calendar()` las deja listas para
-`HarmonicExogenous`.
+`HarmonicExogenous`. El calendario escolar usa las fechas oficiales de cada región
+(2022-2027, `features.calendar.school_calendar()`).
 
 Revisa [`docs/roadmap.md`](https://github.com/nicoveraz/urg-forecast-core/blob/main/docs/roadmap.md)
 para ver brechas conocidas que sirven como primeras contribuciones.

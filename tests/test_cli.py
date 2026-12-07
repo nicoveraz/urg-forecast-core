@@ -239,3 +239,26 @@ def test_analizar_offline_prints_and_writes(tmp_path, capsys) -> None:
 
 def test_analizar_unknown_code_offline_fails_cleanly(tmp_path, capsys) -> None:
     assert cli.main(["analizar", "99-999", "--offline", "-o", str(tmp_path)]) == 1
+
+
+def test_calendar_model_uses_the_region_of_the_establishment(tmp_path, monkeypatch) -> None:
+    from urgencias_core.data import mirror
+    from urgencias_core.regressors import calendar
+
+    # the demo hospitals are in Los Lagos; offline, any other establishment has no region
+    assert cli._school_region("24-105", tmp_path, offline=True) == "los_lagos"
+    assert cli._school_region("124105", tmp_path, offline=True) == "los_lagos"
+    assert cli._school_region("11-195", tmp_path, offline=True) is None
+
+    listing = mirror.pd.DataFrame(
+        {"codigo": ["11-195", "09-100"], "region": ["De Aisén del Gral. C. Ibáñez del Campo", ""]}
+    )
+    monkeypatch.setattr(mirror, "mirror_facilities", lambda **kwargs: listing)
+    assert cli._school_region("11-195", tmp_path) == "aysen"
+    assert cli._school_region("09-100", tmp_path) is None  # no region in the list
+    assert cli._school_region("99-999", tmp_path) is None  # not in the list
+
+    models = cli._regional_models(["ArmonicoCalendario"], "11-195", tmp_path)
+    table = models["ArmónicoCalendario"]().regressors
+    mirror.pd.testing.assert_frame_equal(table, calendar(region="aysen").table())
+    assert list(cli._regional_models(["MSTL"], "11-195", tmp_path)) == ["MSTL"]
