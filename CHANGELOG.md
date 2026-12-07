@@ -7,6 +7,15 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Corregido
+
+- **La copia semanal ya no se publica incompleta.** Si un año del DEIS no se podía descargar
+  o leer, `build_mirror` lo omitía con una advertencia y el flujo semanal publicaba igual:
+  la copia y la demo habrían terminado uno o dos años antes sin que nada fallara. Ahora
+  lanza `IncompleteMirror` y no escribe nada, así que el flujo se detiene y queda la copia
+  de la semana anterior. Solo puede faltar el año más reciente cuando el DEIS todavía no lo
+  publica (un 404, como a comienzos de enero).
+
 ## [0.5.0] - 2026-11-02
 
 El pronóstico por defecto cambia según lo que se midió en 40 hospitales: Ensamble en vez de
