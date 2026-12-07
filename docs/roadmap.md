@@ -61,11 +61,18 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   el total de atenciones. Con las series por causa de la copia semanal (`--serie`), vale la
   pena probarla con las atenciones respiratorias o pediátricas, y con vigilancia regional
   si existe una fuente pública.
-- **Otras variables.** Temperatura, contaminación o campañas de vacunación, con el mismo
-  estándar (`Regressor` y `compare_models` en varios establecimientos). Hay que confirmar
-  primero que la fuente es pública y cuánto tarda en publicarse, y cuidar que la variable
-  no repita lo que el ciclo anual ya explica. **Primera contribución:** un `Regressor` nuevo
+- **Otras variables.** Temperatura, lluvia y MP2,5 ya se midieron y no mejoran el total, las
+  atenciones respiratorias ni las de menores de 15 años, ni siquiera conociendo su valor
+  futuro (ver [Regresores](regresores.md#temperatura-lluvia-y-mp25-no-mejoran)).
+  Quedan por probar las campañas de vacunación y los eventos de pocos días (olas de calor,
+  temporales, episodios críticos), que una media semanal esconde y que necesitan datos
+  diarios. Mismo estándar: `Regressor` y `compare_models` en varios establecimientos, con la
+  fuente pública y su atraso confirmados. **Primera contribución:** un `Regressor` nuevo
   con su comparación documentada, aunque el resultado sea negativo.
+- **Repetir las mediciones por causa con 2026.** Temperatura y MP2,5 se midieron en las
+  series respiratoria y pediátrica solo hasta diciembre de 2025 (dos inviernos). Cuando la
+  copia semanal traiga las series, repetir `experiments/temperatura.py` y
+  `experiments/mp25.py` con un invierno más.
 - **Mantener y afinar el calendario escolar.** Las fechas oficiales por región cubren
   2022-2027 (`features/_data/calendario_escolar.csv`). Cada diciembre hay que agregar el año
   siguiente desde las resoluciones que enlaza el Mineduc. Queda por confirmar el receso de
@@ -74,21 +81,17 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   variable. Con la serie pediátrica de la copia semanal (`--serie pediatricas`), repetir
   la comparación ahí. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
 
-### Fuentes candidatas
+### Fuentes revisadas
 
-Revisadas el 6 y 7 de diciembre de 2026. Ninguna está integrada; antes de usarlas hay que
-confirmar la licencia y medir el atraso real de publicación.
+Revisadas el 6 y 7 de diciembre de 2026. Ninguna está integrada en el paquete.
 
-| Variable | Fuente | Qué se confirmó | Qué falta |
+| Variable | Fuente | Qué se confirmó | Estado |
 |---|---|---|---|
-| Temperatura y lluvia diarias | Dirección Meteorológica de Chile, servicios web JSON de `climatologia.meteochile.gob.cl` (catastro de estaciones, resumen diario, históricos de temperatura diaria) | existen y publican por estación; cada llamada pide un correo registrado y un token | términos de uso, atraso |
-| Temperatura diaria por coordenadas | Open-Meteo, API histórica (reanálisis ERA5, desde 1940) | no pide clave; datos con licencia CC BY 4.0; 5 días de atraso | cuánto suaviza lo local (celdas de 0,25°); el uso gratuito es no comercial |
-| MP2,5 | SINCA, Ministerio del Medio Ambiente (`sinca.mma.gob.cl`) | estaciones con representatividad poblacional en Puerto Montt (Alerce, Mirasol), Puerto Varas y Osorno | formato de descarga por estación, diferencia entre dato preliminar y validado, licencia |
-| Virus respiratorios | ISP, informes semanales de circulación de virus respiratorios (`ispch.gob.cl`) | informe semanal en PDF por semana epidemiológica | no se encontró una tabla descargable ni desglose regional; FluNet sigue siendo la única serie en datos |
-| Lesionados en siniestros de tránsito | CONASET, con datos de Carabineros | publica reportes; un estudio obtuvo las bases por solicitud | no se confirmó una base descargable con fecha diaria o semanal |
-
-La temperatura y el MP2,5 siguen el ciclo anual: lo esperable es que aporten, si aportan, en
-las series por causa (respiratorias) y como desviación respecto de lo normal para la semana.
+| Temperatura y lluvia diarias por coordenadas | Open-Meteo, API histórica (reanálisis ERA5, desde 1940) | no pide clave; datos con licencia CC BY 4.0; 5 días de atraso; el uso gratuito es no comercial | medida, no mejora (`experiments/temperatura.py`) |
+| Temperatura y lluvia diarias por estación | Dirección Meteorológica de Chile, servicios web JSON de `climatologia.meteochile.gob.cl` | publican por estación; cada llamada pide un correo registrado y un token | no se usó; serviría para repetir la medición con estaciones en vez de reanálisis |
+| MP2,5 | SINCA, Ministerio del Medio Ambiente (`sinca.mma.gob.cl`) | CSV diario por estación, sin clave, con columnas separadas para registros validados, preliminares y no validados; publica el día siguiente; estaciones en 29 de las 37 comunas de los 40 hospitales | medida, no mejora (`experiments/mp25.py`); falta confirmar la licencia |
+| Virus respiratorios | ISP, informes semanales de circulación de virus respiratorios (`ispch.gob.cl`) | informe semanal en PDF por semana epidemiológica | sin fuente en datos: no se encontró una tabla descargable ni desglose regional; FluNet sigue siendo la única serie |
+| Lesionados en siniestros de tránsito | CONASET, con datos de Carabineros | publica reportes; un estudio obtuvo las bases por solicitud | sin fuente en datos: no se confirmó una base descargable con fecha diaria o semanal |
 
 ## Operación y mantenimiento
 
