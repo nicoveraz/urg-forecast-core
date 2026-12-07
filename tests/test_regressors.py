@@ -80,3 +80,30 @@ def test_feriados_through_the_calendar_matches_the_original() -> None:
     cal = resolve_models(["ArmonicoCalendario"])["ArmónicoCalendario"]()
     cal.fit(hist, "count")
     assert len(cal.predict(h)) == 6
+
+
+def test_calendar_regressor_by_region() -> None:
+    from urgencias_core.features.calendar import school_calendar
+    from urgencias_core.models.registry import needs_region
+
+    table = school_calendar().dropna(subset=["inicio_invierno"])
+    by_year = table.pivot(index="anio", columns="region", values="inicio_invierno")
+    differ = by_year[by_year["aysen"] != by_year["metropolitana"]].index
+    assert len(differ)  # Aysén's winter break is not the one most regions share every year
+    general = calendar().table().set_index("timestamp")["school_holiday"]
+    aysen = calendar(region="De Aisén del Gral. C. Ibáñez del Campo").table()
+    aysen = aysen.set_index("timestamp")["school_holiday"]
+    year = int(differ[0])
+    winter = slice(f"{year}-06-01", f"{year}-08-15")
+    assert not np.allclose(general[winter], aysen[winter])
+    pd.testing.assert_series_equal(
+        general, calendar(region="metropolitana").table().set_index("timestamp")["school_holiday"]
+    )
+    with pytest.raises(ValueError, match="región desconocida"):
+        calendar(region="Mendoza")
+
+    assert needs_region(["armonicocalendario"]) and not needs_region(["ArmonicoFeriados"])
+    assert not needs_region(None)
+    model = resolve_models(["ArmonicoCalendario"], region="De Los Lagos")["ArmónicoCalendario"]()
+    lagos = calendar(region="los_lagos").table()
+    pd.testing.assert_frame_equal(model.regressors, lagos)

@@ -14,8 +14,8 @@ and :func:`~urgencias_core.eval.compare.compare_models` tells whether it helps.
 Built in:
 
 - :func:`flunet` — national positivity of influenza and RSV (WHO FluNet), 2 weeks of delay.
-- :func:`calendar` — Chilean holidays, bridge days, school holidays and regional events,
-  known in advance.
+- :func:`calendar` — Chilean holidays, bridge days, school holidays (the official dates
+  of a region) and regional events, known in advance.
 
 To add your own, write a function that returns a ``Regressor`` (see ``docs/arquitectura.md``)::
 
@@ -74,25 +74,34 @@ def flunet() -> Regressor:
     )
 
 
-@lru_cache(maxsize=1)
-def _calendar_table(start: str, end: str) -> pd.DataFrame:
-    from urgencias_core.features.calendar import weekly_calendar
+@lru_cache(maxsize=32)
+def _calendar_table(start: str, end: str, region: str | None) -> pd.DataFrame:
+    from urgencias_core.features.calendar import CalendarConfig, weekly_calendar
 
-    return weekly_calendar(start, end)
+    return weekly_calendar(start, end, CalendarConfig(region=region))
 
 
-def calendar(start: str = "2008-01-01", years_ahead: int = 3) -> Regressor:
+def calendar(
+    start: str = "2008-01-01", years_ahead: int = 3, region: str | None = None
+) -> Regressor:
     """Chilean calendar per DEIS week: ``holidays`` (on weekdays), ``bridge_days``,
     ``school_holiday`` (share of the week) and ``semana_musical_frutillar``.
 
-    Known in advance, so it also covers the forecast weeks (``years_ahead`` past today).
-    For other regional events or exact school dates, build the table with
+    ``region`` chooses the school calendar (any usual spelling of the region, such as the
+    one in the establishment list); without it, the calendar most regions share. Holidays
+    and bridge days are national. Known in advance, so it also covers the forecast weeks
+    (``years_ahead`` past today). For other regional events, build the table with
     :func:`~urgencias_core.features.calendar.weekly_calendar` and your own ``CalendarConfig``.
     """
+    from urgencias_core.features.calendar import school_region
+
+    if region is not None and school_region(region) is None:
+        raise ValueError(f"región desconocida: {region!r}")
+    key = school_region(region)
     end = f"{pd.Timestamp.today().year + years_ahead}-12-31"
     return Regressor(
         name="calendario",
-        load=lambda: _calendar_table(start, end).copy(),
+        load=lambda: _calendar_table(start, end, key).copy(),
         columns=("holidays", "bridge_days", "school_holiday"),
         known_future=True,
         description="Feriados en día hábil, interferiados y vacaciones escolares (Chile)",

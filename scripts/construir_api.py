@@ -397,7 +397,14 @@ SECTIONS = [
                 "Ensamble, que pronostica, y SeasonalNaive, AutoARIMA, Armónico y MSTL como "
                 "referencia; `available_models()` suma los opcionales; `resolve_models` "
                 "acepta nombres sin tildes ni mayúsculas, o `'archivo:Clase'` para uno propio.",
-                params=[("names", "lista de nombres; `None` = los de `default_models()`")],
+                params=[
+                    ("names", "lista de nombres; `None` = los de `default_models()`"),
+                    (
+                        "region",
+                        "región del establecimiento, para el calendario escolar de "
+                        "`ArmónicoCalendario`; sin ella, el de la mayoría de las regiones",
+                    ),
+                ],
                 returns="dict nombre → fábrica (una instancia nueva por ajuste).",
                 example=(
                     "from urgencias_core import available_models, default_models\n"
@@ -480,7 +487,8 @@ SECTIONS = [
                 "Regressor",
                 "Una tabla semanal (`timestamp` + una columna por variable) y las reglas de su "
                 "fuente: cuántas semanas tarda en publicarse y si su futuro se conoce. Vienen "
-                "`calendar()` (feriados, interferiados, vacaciones escolares; futuro conocido) "
+                "`calendar()` (feriados, interferiados y vacaciones escolares, con las fechas "
+                "oficiales de la región que se le pase en `region`; futuro conocido) "
                 "y `flunet()` (positividad de influenza y VRS; 2 semanas de atraso).",
                 params=[
                     ("load", "función que devuelve la tabla"),

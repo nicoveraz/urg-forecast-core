@@ -1,5 +1,5 @@
 {
- "version": "0.4.0",
+ "version": "0.5.0",
  "sections": [
   {
    "id": "inicio",
@@ -16,7 +16,7 @@
      "params": [],
      "returns": "",
      "example": "# pip install urg-forecast-core\nimport urgencias_core\nprint(urgencias_core.__version__)",
-     "output": "0.4.0",
+     "output": "0.5.0",
      "run": true
     },
     {
@@ -354,7 +354,7 @@
     {
      "id": "registry",
      "title": "default_models, available_models, resolve_models",
-     "signature": "resolve_models(names: list[str] | None)",
+     "signature": "resolve_models(\n    names: list[str] | None,\n    region: str | None = None,\n)",
      "module": "urgencias_core.models.registry",
      "source": "src/urgencias_core/models/registry.py",
      "text": "Los modelos por nombre. `default_models()` son los que se miden por defecto: Ensamble, que pronostica, y SeasonalNaive, AutoARIMA, Armónico y MSTL como referencia; `available_models()` suma los opcionales; `resolve_models` acepta nombres sin tildes ni mayúsculas, o `'archivo:Clase'` para uno propio.",
@@ -362,6 +362,10 @@
       [
        "names",
        "lista de nombres; `None` = los de `default_models()`"
+      ],
+      [
+       "region",
+       "región del establecimiento, para el calendario escolar de `ArmónicoCalendario`; sin ella, el de la mayoría de las regiones"
       ]
      ],
      "returns": "dict nombre → fábrica (una instancia nueva por ajuste).",
@@ -449,7 +453,7 @@
      "signature": "Regressor(\n    name: str,\n    load: Callable[[], pd.DataFrame],\n    columns: tuple[str, ...],\n    report_delay_weeks: int = 0,\n    known_future: bool = False,\n    description: str = \"\",\n)",
      "module": "urgencias_core.regressors",
      "source": "src/urgencias_core/regressors.py",
-     "text": "Una tabla semanal (`timestamp` + una columna por variable) y las reglas de su fuente: cuántas semanas tarda en publicarse y si su futuro se conoce. Vienen `calendar()` (feriados, interferiados, vacaciones escolares; futuro conocido) y `flunet()` (positividad de influenza y VRS; 2 semanas de atraso).",
+     "text": "Una tabla semanal (`timestamp` + una columna por variable) y las reglas de su fuente: cuántas semanas tarda en publicarse y si su futuro se conoce. Vienen `calendar()` (feriados, interferiados y vacaciones escolares, con las fechas oficiales de la región que se le pase en `region`; futuro conocido) y `flunet()` (positividad de influenza y VRS; 2 semanas de atraso).",
      "params": [
       [
        "load",

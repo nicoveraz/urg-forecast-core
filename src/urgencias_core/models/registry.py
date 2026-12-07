@@ -2,7 +2,9 @@
 
 - :func:`default_models`: the models backtested by default; :data:`DEFAULT_MODEL` is the
   one used to forecast.
-- :func:`extra_models`: opt-in models for experimenting.
+- :func:`extra_models`: opt-in models for experimenting. ``ArmónicoCalendario`` uses the
+  school calendar of the establishment's region when ``region`` is given
+  (:func:`needs_region` tells whether a list of names includes such a model).
 - :data:`MODEL_INFO`: one-line descriptions (Spanish, shown to users).
 - :func:`resolve_models`: names (case- and accent-insensitive) or ``"module:Class"``.
 
@@ -78,13 +80,21 @@ def _theta() -> Forecaster:
 FLUNET_PROY = {"future": "forecast", "lag_weeks": 1}
 
 
-def extra_models() -> dict[str, Callable[[], Forecaster]]:
-    """Opt-in models for experimenting (``-m NAME``); not compared by default."""
+# Models whose regressors depend on the establishment's region (the school calendar).
+REGIONAL_MODELS = ("ArmónicoCalendario",)
+
+
+def extra_models(region: str | None = None) -> dict[str, Callable[[], Forecaster]]:
+    """Opt-in models for experimenting (``-m NAME``); not compared by default.
+
+    ``region`` is the establishment's region, for the models in :data:`REGIONAL_MODELS`;
+    without it they use the school calendar most regions share.
+    """
     return {
         "TBATS": _tbats,
         "Theta": _theta,
         "ArmónicoFeriados": lambda: HarmonicExogenous.from_regressor(calendar(), ["holidays"]),
-        "ArmónicoCalendario": lambda: HarmonicExogenous.from_regressor(calendar()),
+        "ArmónicoCalendario": lambda: HarmonicExogenous.from_regressor(calendar(region=region)),
         "ArmónicoFluNet": HarmonicFluNet,
         "ArmónicoFluNetProy": lambda: HarmonicFluNet(**FLUNET_PROY),
     }
@@ -101,7 +111,8 @@ MODEL_INFO = {
     "Theta": "solo tendencia (no detecta el ciclo anual); sirve de contraste",
     "ArmónicoFeriados": "Armónico + feriados chilenos en día hábil de cada semana",
     "ArmónicoCalendario": (
-        "Armónico + feriados, interferiados y vacaciones escolares (calendario chileno)"
+        "Armónico + feriados, interferiados y vacaciones escolares de la región "
+        "(calendario chileno)"
     ),
     "ArmónicoFluNet": (
         "Armónico + positividad nacional de influenza y VRS (OMS FluNet); "
@@ -114,9 +125,10 @@ MODEL_INFO = {
 }
 
 
-def available_models() -> dict[str, Callable[[], Forecaster]]:
-    """All built-in models: the default battery plus the opt-in extras."""
-    return default_models() | extra_models()
+def available_models(region: str | None = None) -> dict[str, Callable[[], Forecaster]]:
+    """All built-in models: the default battery plus the opt-in extras (see
+    :func:`extra_models` for ``region``)."""
+    return default_models() | extra_models(region)
 
 
 def _fold(name: str) -> str:
@@ -126,8 +138,19 @@ def _fold(name: str) -> str:
     return unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
 
 
-def resolve_models(names: list[str] | None) -> dict[str, Callable[[], Forecaster]]:
+def needs_region(names: list[str] | None) -> bool:
+    """Whether any of ``names`` is a model that depends on the establishment's region."""
+    regional = {_fold(m) for m in REGIONAL_MODELS}
+    return any(_fold(n) in regional for n in names or [])
+
+
+def resolve_models(
+    names: list[str] | None, region: str | None = None
+) -> dict[str, Callable[[], Forecaster]]:
     """Model factories for ``names``: built-in names or ``"module.path:Class"``.
+
+    ``region`` is the establishment's region, used by the models in
+    :data:`REGIONAL_MODELS` (see :func:`extra_models`).
 
     ``None`` or an empty list returns :func:`default_models`. A custom class is
     imported from the given module and must be constructible without arguments
@@ -136,7 +159,7 @@ def resolve_models(names: list[str] | None) -> dict[str, Callable[[], Forecaster
     """
     if not names:
         return default_models()
-    builtin = available_models()
+    builtin = available_models(region)
     lookup = {_fold(k): k for k in builtin}
     out: dict[str, Callable[[], Forecaster]] = {}
     for name in names:
@@ -167,8 +190,10 @@ __all__ = [
     "FAST_ARIMA",
     "FLUNET_PROY",
     "MODEL_INFO",
+    "REGIONAL_MODELS",
     "available_models",
     "default_models",
     "extra_models",
+    "needs_region",
     "resolve_models",
 ]

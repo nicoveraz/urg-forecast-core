@@ -187,6 +187,40 @@ def _default_cache() -> Path:
     return Path(os.environ.get(CACHE_ENV) or DEFAULT_CACHE_DIR)
 
 
+def _school_region(code: str, cache: Path, offline: bool = False) -> str | None:
+    """Region of an establishment for its school calendar; ``None`` when it is not known."""
+    from urgencias_core.data.mirror import MirrorUnavailable, canonical_code, mirror_facilities
+    from urgencias_core.data.series import DEMO_FACILITIES
+    from urgencias_core.features.calendar import school_region
+
+    code = canonical_code(code)
+    if code in DEMO_FACILITIES:  # both in Los Lagos; the offline snapshot has no region
+        return "los_lagos"
+    if offline:
+        return None
+    try:  # any cached copy of the list will do: the region of an establishment is stable
+        fac = mirror_facilities(cache_dir=cache, max_age_hours=24 * 365)
+    except MirrorUnavailable:
+        return None
+    rows = fac.loc[fac["codigo"] == code, "region"]
+    return school_region(rows.iloc[0]) if len(rows) else None
+
+
+def _regional_models(names: list[str] | None, code: str, cache: Path, offline: bool = False):
+    """``resolve_models`` with the school calendar of the establishment's region."""
+    from urgencias_core.models.registry import needs_region, resolve_models
+
+    if not needs_region(names):
+        return resolve_models(names)
+    region = _school_region(code, cache, offline)
+    log.info(
+        "Calendario escolar de %s: %s.",
+        code,
+        region or "región desconocida, se usa el de la mayoría de las regiones",
+    )
+    return resolve_models(names, region=region)
+
+
 def _new_parser(**kwargs) -> argparse.ArgumentParser:
     """Parser with Spanish section titles and help, verbatim epilog."""
     kwargs.setdefault("formatter_class", argparse.RawDescriptionHelpFormatter)
@@ -508,7 +542,7 @@ def _forecast(
     if model_names and any(":" in m for m in model_names) and "" not in sys.path:
         sys.path.insert(0, "")  # console scripts don't import from the current directory
     try:
-        models = resolve_models(model_names)
+        resolve_models(model_names)  # fail early on a bad name; built per establishment below
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -539,7 +573,7 @@ def _forecast(
                 code=code,
                 name=name,
                 source=df.attrs["source"],
-                models=models,
+                models=_regional_models(model_names, code, cache_dir or _default_cache(), offline),
                 calibrate=calibrate,
                 select_by=select_by,
                 origins=origins or BACKTEST_ORIGINS,
@@ -651,14 +685,14 @@ def _compare(args: argparse.Namespace) -> int:
 
     from urgencias_core.data.series import NoDataError, facility_name, load_deis, weekly_series
     from urgencias_core.eval.compare import compare_models
-    from urgencias_core.models.registry import resolve_models
 
     if ":" in args.modelo and "" not in sys.path:
         sys.path.insert(0, "")
+    cache = args.cache or _default_cache()
     try:
         (bname, bf), (cname, cf) = (
-            next(iter(resolve_models([args.base]).items())),
-            next(iter(resolve_models([args.modelo]).items())),
+            next(iter(_regional_models([m], args.codigo, cache).items()))
+            for m in (args.base, args.modelo)
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -670,7 +704,7 @@ def _compare(args: argparse.Namespace) -> int:
         df = load_deis(
             [args.codigo],
             start_year=args.desde,
-            cache_dir=args.cache or _default_cache(),
+            cache_dir=cache,
             source=args.fuente,
         )
     except NoDataError as exc:
