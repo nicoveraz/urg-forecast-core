@@ -7,6 +7,14 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- **El flujo semanal de datos descarga del DEIS aunque su certificado esté vencido**
+  (temporal). `repositoriodeis.minsal.cl` entrega desde el 5 de diciembre de 2026 un
+  certificado TLS vencido. El flujo `datos` acepta ese certificado, y ningún otro, por su
+  clave pública; el resto de la cadena es válido. El paquete no cambia: `--fuente deis`
+  sigue verificando el certificado y falla hasta que el DEIS lo renueve.
+
 ## [0.6.0] - 2026-12-07
 
 Las vacaciones escolares pasan a usar las fechas oficiales de cada región, y con ellas sí
