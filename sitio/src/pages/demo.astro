@@ -154,17 +154,20 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <section id="externa" class="nivel" data-corto="Información externa" hidden>
         <h3>¿Mejora con información externa?</h3>
         <p>
-          Un paso más: sumar al modelo variables que no vienen del DEIS. Dos ejemplos, medidos
+          Un paso más: sumar al modelo variables que no vienen del DEIS. Tres ejemplos, medidos
           de la misma forma y con resultados opuestos: los <strong>feriados</strong> del
-          calendario chileno, que se conocen de antemano, y la <strong>positividad nacional de
-          influenza y VRS</strong> que el ISP reporta a la OMS (FluNet), publicada con unas dos
-          semanas de atraso. El método y los resultados completos están en{" "}
+          calendario chileno y las <strong>vacaciones escolares</strong> de cada región, que se
+          conocen de antemano, y la <strong>positividad nacional de influenza y VRS</strong> que
+          el ISP reporta a la OMS (FluNet), publicada con unas dos semanas de atraso. El método
+          y los resultados completos están en{" "}
           <a href={base + "regresores/"}>Regresores</a>.
         </p>
         <p>
           Cada variante se compara con el Armónico sin regresor, en las mismas ventanas.{" "}
           <strong>ArmónicoFeriados</strong> suma los feriados que caen en día hábil cada
-          semana. <strong>ArmónicoFluNet</strong> usa la positividad y llena las semanas que
+          semana. <strong>ArmónicoCalendario</strong> agrega los interferiados y los días sin
+          clases, con las fechas oficiales del calendario escolar de la región del
+          establecimiento. <strong>ArmónicoFluNet</strong> usa la positividad y llena las semanas que
           aún no se publican con su promedio histórico. <strong>ArmónicoFluNetProy</strong>{" "}
           la proyecta desde la temporada en curso (la línea punteada del gráfico).
         </p>
@@ -182,6 +185,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
           <div class="regs" id="regs" role="group" aria-labelledby="regs-label">
             <span id="regs-label" class="regs-label">Regresor</span>
             <button type="button" data-reg="ArmónicoFeriados" aria-pressed="false">Feriados</button>
+            <button type="button" data-reg="ArmónicoCalendario" aria-pressed="false">Feriados y vacaciones</button>
             <button type="button" data-reg="ArmónicoFluNet" aria-pressed="false">Virus respiratorios</button>
             <button type="button" data-reg="ArmónicoFluNetProy" aria-pressed="false">Virus proyectados</button>
           </div>
@@ -533,7 +537,7 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
   #demo .ley.ambos-corto { background: var(--sl-color-gray-1, var(--sl-color-white)); }
   #demo .ley.solo-reg { background: var(--sl-color-red); }
   #demo .ley.solo-base { background: transparent; border: 2px solid var(--reg-color); box-sizing: border-box; }
-  #demo .veredictos { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+  #demo .veredictos { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0.75rem; margin-top: 1rem; }
   #demo .veredicto {
     display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; text-align: left;
     border: 1px solid var(--sl-color-hairline); border-radius: 0.5rem; padding: 0.75rem 0.9rem;
@@ -946,6 +950,10 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     let t = `Ambas curvas sin calibrar, para que la única diferencia sea el regresor. ` +
       `Próximas ${n} semanas: ${nf.format(conReg)} atenciones ${REG_NAME[activeReg]}, ` +
       `${diff >= 0 ? "+" : "−"}${nf.format(Math.abs(diff))} (${pct(base ? (100 * diff) / base : null)}) frente al Armónico solo. `;
+    if (activeReg === "ArmónicoCalendario") {
+      t += `La franja sobre el eje marca las semanas sin clases según el calendario escolar` +
+        `${d.r ? ` de la región ${d.r}` : ""}; F, los feriados en día hábil. `;
+    }
     const ev = reg?.establecimientos.find((e) => e.c === d.c)?.candidatos[activeReg];
     t += ev
       ? `En el backtest de este establecimiento: ${ev.veredicto} (gana ${ev.todas.gana} de ${ev.todas.n} ventanas).`
@@ -1036,15 +1044,17 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
 
   const REG_COLOR: Record<string, string> = {
     ArmónicoFeriados: "var(--sl-color-green)",
+    ArmónicoCalendario: "var(--sl-color-orange)",
     ArmónicoFluNet: "var(--sl-color-blue)",
     ArmónicoFluNetProy: "var(--sl-color-purple)",
   };
   const REG_NAME: Record<string, string> = {
     ArmónicoFeriados: "con feriados",
+    ArmónicoCalendario: "con feriados y vacaciones escolares",
     ArmónicoFluNet: "con virus respiratorios",
     ArmónicoFluNetProy: "con virus proyectados",
   };
-  const OTHER_COLORS = ["var(--sl-color-orange)", "var(--sl-color-red)", "var(--sl-color-gray-3)"];
+  const OTHER_COLORS = ["var(--sl-color-red)", "var(--sl-color-gray-3)"];
   const candColor = (i: number) => {
     const m = reg?.candidatos[i] ?? "";
     return REG_COLOR[m] ?? OTHER_COLORS[i % OTHER_COLORS.length];
@@ -1167,6 +1177,7 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
   // --- Why a narrower band can be worse: the regressor backtest, week by week ---
   const REG_SHORT: Record<string, string> = {
     ArmónicoFeriados: "Feriados",
+    ArmónicoCalendario: "Feriados y vacaciones",
     ArmónicoFluNet: "Virus respiratorios",
     ArmónicoFluNetProy: "Virus proyectados",
   };
@@ -1629,10 +1640,25 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
       E("path", { d: band(C.map((r) => [r[0], r[1]]), C.map((r) => [r[0], r[2]])), fill: color, "fill-opacity": 0.22 });
       E("path", { d: line([lastH, ...B]), fill: "none", stroke: "var(--sl-color-gray-2)", "stroke-width": 2, "stroke-dasharray": "5 4" });
       E("path", { d: line([lastH, ...C.map((r) => [r[0], r[1]] as [number, number])]), fill: "none", stroke: color, "stroke-width": 2.6, "stroke-linejoin": "round" });
-      if (regName === "ArmónicoFeriados") {
+      const iH = overlay.columnas.indexOf("holidays") + 1;
+      const iS = overlay.columnas.indexOf("school_holiday") + 1;
+      if (iS) {
+        // forecast weeks without classes: a strip on the axis, stronger with more days
+        let from = lastH[0];
+        for (const v of overlay.valores) {
+          const t = +new Date(String(v[0])), days = Number(v[iS]);
+          if (t > x1) break;
+          if (days) {
+            E("rect", { x: X(from), y: H - m.b - 5, width: Math.max(X(t) - X(from), 1), height: 5,
+              fill: color, "fill-opacity": 0.2 + 0.6 * Math.min(days / 7, 1) });
+          }
+          from = t;
+        }
+      }
+      if (iH) {
         // mark forecast weeks with holidays on a weekday
         for (const v of overlay.valores) {
-          const n = Number(v[1]);
+          const n = Number(v[iH]);
           if (!n || +new Date(String(v[0])) > x1) continue;
           const x = X(+new Date(String(v[0])));
           E("line", { x1: x, x2: x, y1: H - m.b, y2: H - m.b - 8, stroke: color, "stroke-width": 3 });
@@ -1679,11 +1705,22 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
         tooltip.append(`Armónico ${nf.format(ra.b)} · ${REG_NAME[regName!]} ${nf.format(ra.c)}`);
         if (ra.v) {
           tooltip.append(document.createElement("br"));
-          tooltip.append(
-            regName === "ArmónicoFeriados"
-              ? `${ra.v[1]} feriado${Number(ra.v[1]) === 1 ? "" : "s"} en día hábil`
-              : `Positividad supuesta: influenza ${String(ra.v[1]).replace(".", ",")} %, VRS ${String(ra.v[2]).replace(".", ",")} %`,
-          );
+          const cols = overlay!.columnas;
+          const val = (c: string) => Number(ra.v![cols.indexOf(c) + 1] ?? 0);
+          const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+          let detail: string;
+          if (cols.includes("holidays")) {
+            const bits = [`${plural(val("holidays"), "feriado", "feriados")} en día hábil`];
+            if (val("bridge_days")) bits.push(plural(val("bridge_days"), "interferiado", "interferiados"));
+            if (cols.includes("school_holiday")) {
+              const days = val("school_holiday");
+              bits.push(days ? `${plural(days, "día", "días")} sin clases de 7` : "con clases toda la semana");
+            }
+            detail = bits.join(" · ");
+          } else {
+            detail = `Positividad supuesta: influenza ${String(ra.v[1]).replace(".", ",")} %, VRS ${String(ra.v[2]).replace(".", ",")} %`;
+          }
+          tooltip.append(detail);
         }
       } else {
         tooltip.append(

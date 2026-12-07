@@ -7,6 +7,14 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Agregado
+
+- **Las vacaciones escolares en la demo.** La sección "¿Mejora con información externa?"
+  suma el botón "Feriados y vacaciones" (`ArmónicoCalendario`), con el calendario escolar
+  oficial de la región de cada establecimiento: el pronóstico con y sin él, las semanas
+  sin clases marcadas en el gráfico y su veredicto en el backtest, junto a los feriados y
+  la circulación viral.
+
 ### Cambiado
 
 - **El flujo semanal de datos descarga del DEIS aunque su certificado esté vencido**
