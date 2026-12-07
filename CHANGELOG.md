@@ -7,6 +7,13 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-07
+
+Las vacaciones escolares pasan a usar las fechas oficiales de cada región, y con ellas sí
+mejoran el pronóstico. La copia semanal suma series por causa y grupo de edad, que el
+comando lee con `--serie`. Temperatura, lluvia y MP2,5 se midieron como regresores y no
+mejoran.
+
 ### Cambiado
 
 - **Las vacaciones escolares usan las fechas oficiales de cada región**, no una ventana
@@ -376,7 +383,8 @@ Primera versión pública: el pipeline de referencia empaquetado para `pip insta
 
 - Formato unificado con `ruff format` (se dejó black).
 
-[Sin publicar]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.5.0...HEAD
+[Sin publicar]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.2.0...v0.3.0
