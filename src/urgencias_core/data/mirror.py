@@ -2,11 +2,13 @@
 
 Why: every user downloading the yearly DEIS ZIPs (hundreds of MB each) puts
 needless load on the DEIS server. A scheduled workflow downloads them once a
-week, keeps only the daily *total* attendances per establishment, and publishes
-two small files that the command reads by default:
+week, keeps the daily *total* attendances per establishment plus a few series by
+cause and age group, and publishes small files that the command reads by default:
 
 - ``diario.parquet``: one row per (establishment, day): ``facility_code``,
   ``date``, ``count``.
+- ``diario_series.parquet``: the same rows with one column per series of
+  :data:`MIRROR_SERIES` (respiratory causes, under 15, 65 and over...).
 - ``establecimientos.csv``: one row per establishment with its latest name,
   type (Hospital, SAPU, SAR, SUR…), region, commune and health service, plus
   the first and last date with data.
@@ -34,6 +36,7 @@ logger = logging.getLogger(__name__)
 
 MIRROR_BASE_URL = "https://raw.githubusercontent.com/nicoveraz/urg-forecast-core/datos/"
 DAILY_FILE = "diario.parquet"
+SERIES_FILE = "diario_series.parquet"
 FACILITIES_FILE = "establecimientos.csv"
 META_FILE = "meta.json"
 MIRROR_MAX_AGE_HOURS = 12
@@ -49,6 +52,32 @@ _META_COLUMNS = {
 }
 _NEW_CODE = re.compile(r"^1(\d{2})(\d{3})$")
 
+TOTAL_SERIES = "total"
+_UNDER_15 = ("menores_1", "de_1_a_4", "de_5_a_14")
+_OVER_64 = ("de_65_y_mas",)
+# Series of SERIES_FILE: name -> (DEIS IdCausa, age columns to add up; None = all ages).
+# The cause ids are the same every year; the cause labels are not (they changed in 2025).
+MIRROR_SERIES: dict[str, tuple[str, tuple[str, ...] | None]] = {
+    "respiratorias": ("2", None),
+    "circulatorias": ("12", None),
+    "traumatismos": ("18", None),
+    "transito": ("19", None),
+    "pediatricas": ("1", _UNDER_15),
+    "respiratorias_pediatricas": ("2", _UNDER_15),
+    "mayores": ("1", _OVER_64),
+}
+# What each series is, in Spanish (shown to users).
+SERIES_INFO = {
+    TOTAL_SERIES: "todas las atenciones de urgencia",
+    "respiratorias": "causas del sistema respiratorio (J00-J98)",
+    "circulatorias": "causas del sistema circulatorio (I00-I99)",
+    "traumatismos": "traumatismos y envenenamientos (S00-T98)",
+    "transito": "lesiones por accidentes del tránsito",
+    "pediatricas": "atenciones de menores de 15 años",
+    "respiratorias_pediatricas": "causas respiratorias en menores de 15 años",
+    "mayores": "atenciones de personas de 65 años y más",
+}
+
 
 def canonical_code(code: str) -> str:
     """One spelling per establishment: ``SS-NNN`` (DEIS also used ``1SSNNN``)."""
@@ -63,10 +92,36 @@ def canonical_code(code: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _year_totals(path: Path, year: int) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Daily totals and per-row metadata for one DEIS yearly ZIP."""
+def _series_rows(chunk: pd.DataFrame, cols: dict[str, str]) -> pd.DataFrame:
+    """Rows of the causes behind :data:`MIRROR_SERIES`: one value column per (cause, ages)."""
+    id_col = cols.get("idcausa")
+    if id_col is None:
+        return pd.DataFrame()
+    ids = chunk[id_col].astype(str).str.strip()
+    rows = chunk[ids.isin({cid for cid, _ in MIRROR_SERIES.values()})]
+    if rows.empty:
+        return pd.DataFrame()
+    out = pd.DataFrame(
+        {
+            "facility_code": rows[cols["idestablecimiento"]].map(canonical_code),
+            "date": pd.to_datetime(rows[cols["fecha"]], dayfirst=True, errors="coerce"),
+            "cause": ids[rows.index],
+        }
+    )
+    for name, (_, ages) in MIRROR_SERIES.items():
+        wanted = (cols.get("total"),) if ages is None else tuple(cols.get(a) for a in ages)
+        if None in wanted:  # a year without the age columns: that series stays empty
+            continue
+        values = rows[list(wanted)].apply(pd.to_numeric, errors="coerce").fillna(0).sum(axis=1)
+        out[name] = values.where(out["cause"] == MIRROR_SERIES[name][0], 0)
+    return out.dropna(subset=["date"]).drop(columns="cause")
+
+
+def _year_totals(path: Path, year: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Daily totals, per-row metadata and daily series for one DEIS yearly ZIP."""
     totals: list[pd.DataFrame] = []
     meta: list[pd.DataFrame] = []
+    series: list[pd.DataFrame] = []
     for _, chunk in _read_csv_chunks(path):
         cols = {c.lower(): c for c in chunk.columns}
         code_col = cols.get("idestablecimiento")
@@ -75,6 +130,9 @@ def _year_totals(path: Path, year: int) -> tuple[pd.DataFrame, pd.DataFrame]:
         date_col = cols.get("fecha")
         if not all((code_col, cause_col, count_col, date_col)):
             raise ValueError(f"DEIS {year}: unexpected columns {sorted(chunk.columns)}")
+        part = _series_rows(chunk, cols)
+        if not part.empty:
+            series.append(part.groupby(["facility_code", "date"], as_index=False).sum())
         rows = chunk[chunk[cause_col].astype(str).str.contains(TOTAL_PATTERN, na=False)]
         if rows.empty:
             continue
@@ -93,9 +151,15 @@ def _year_totals(path: Path, year: int) -> tuple[pd.DataFrame, pd.DataFrame]:
             m[name] = rows.loc[df.index, col].astype(str).str.strip().to_numpy() if col else None
         meta.append(m.sort_values("date").groupby("facility_code").tail(1))
     if not totals:
-        return pd.DataFrame(columns=["facility_code", "date", "count"]), pd.DataFrame()
+        empty = pd.DataFrame(columns=["facility_code", "date", "count"])
+        return empty, pd.DataFrame(), pd.DataFrame()
     daily = pd.concat(totals).groupby(["facility_code", "date"], as_index=False)["count"].sum()
-    return daily, pd.concat(meta)
+    by_series = (
+        pd.concat(series).groupby(["facility_code", "date"], as_index=False).sum()
+        if series
+        else pd.DataFrame(columns=["facility_code", "date"])
+    )
+    return daily, pd.concat(meta), by_series
 
 
 class IncompleteMirror(RuntimeError):
@@ -118,7 +182,7 @@ def build_mirror(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     end = end_year or datetime.now().year
-    daily_parts, meta_parts, years, failed = [], [], [], []
+    daily_parts, meta_parts, series_parts, years, failed = [], [], [], [], []
     with httpx.Client(timeout=180.0) as client:
         for year in range(start_year, end + 1):
             result = download_year(year, cache_dir=cache_dir, client=client)
@@ -129,13 +193,14 @@ def build_mirror(
                     failed.append(f"{year}: {result.status} {result.detail or ''}".strip())
                 continue
             try:
-                daily, meta = _year_totals(result.path, year)
+                daily, meta, by_series = _year_totals(result.path, year)
             except (ValueError, KeyError) as exc:
                 failed.append(f"{year}: no se pudo leer ({str(exc)[:80]})")
                 continue
             logger.info("DEIS %d: %s filas diarias", year, f"{len(daily):,}")
             daily_parts.append(daily)
             meta_parts.append(meta)
+            series_parts.append(by_series)
             years.append(year)
 
     if failed:
@@ -152,6 +217,15 @@ def build_mirror(
     daily["count"] = daily["count"].astype("int32")
     daily["facility_code"] = daily["facility_code"].astype("category")
     daily.to_parquet(out / DAILY_FILE, index=False, compression="zstd")
+
+    # Same rows as the totals, one column per series; a day without the cause is 0.
+    keys = ["facility_code", "date"]
+    wide = pd.concat(series_parts).groupby(keys, as_index=False).sum()
+    wide = daily[keys].astype({"facility_code": str}).merge(wide, on=keys, how="left")
+    names = [n for n in MIRROR_SERIES if n in wide.columns]
+    wide[names] = wide[names].fillna(0).astype("int32")
+    wide["facility_code"] = wide["facility_code"].astype("category")
+    wide[[*keys, *names]].to_parquet(out / SERIES_FILE, index=False, compression="zstd")
 
     latest = pd.concat(meta_parts).sort_values("date").groupby("facility_code").tail(1)
     span = daily.groupby("facility_code", observed=True)["date"].agg(["min", "max", "count"])
@@ -173,6 +247,7 @@ def build_mirror(
         "ultima_fecha": str(daily["date"].max().date()),
         "establecimientos": int(len(fac)),
         "filas": int(len(daily)),
+        "series": names,
         "fuente": "DEIS MINSAL, Atenciones de Urgencia (datos abiertos)",
     }
     (out / META_FILE).write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
@@ -231,12 +306,29 @@ def mirror_rows(
     cache_dir: Path | str = DEFAULT_CACHE_DIR,
     base_url: str = MIRROR_BASE_URL,
     max_age_hours: float = MIRROR_MAX_AGE_HOURS,
+    serie: str = TOTAL_SERIES,
 ) -> pd.DataFrame:
-    """Daily totals for ``codes`` in the canonical DEIS row schema used by the pipeline."""
+    """Daily counts for ``codes`` in the canonical DEIS row schema used by the pipeline.
+
+    ``serie`` chooses what is counted: every attendance (``"total"``, the default) or one
+    of :data:`MIRROR_SERIES`. Whichever it is comes back as the total of the frame, so the
+    rest of the pipeline (:func:`~urgencias_core.data.series.weekly_series`, the models,
+    the analysis) works on it unchanged.
+    """
     from urgencias_core.data.series import TOTAL_CAUSE_GLOSA
 
     cache = Path(cache_dir)
-    daily = pd.read_parquet(_fetch(DAILY_FILE, cache, base_url, max_age_hours))
+    if serie == TOTAL_SERIES:
+        daily = pd.read_parquet(_fetch(DAILY_FILE, cache, base_url, max_age_hours))
+    elif serie in MIRROR_SERIES:
+        path = _fetch(SERIES_FILE, cache, base_url, max_age_hours)
+        try:
+            daily = pd.read_parquet(path, columns=["facility_code", "date", serie])
+        except (KeyError, ValueError) as exc:  # a copy built without that series
+            raise MirrorUnavailable(f"la copia semanal no trae la serie {serie!r}") from exc
+        daily = daily.rename(columns={serie: "count"})
+    else:
+        raise ValueError(f"serie desconocida: {serie!r}. Opciones: {', '.join(SERIES_INFO)}")
     wanted = {canonical_code(c) for c in codes}
     daily = daily[daily["facility_code"].astype(str).isin(wanted)].copy()
     names = mirror_facilities(cache, base_url, max_age_hours).set_index("codigo")["nombre"]
@@ -259,6 +351,9 @@ def mirror_rows(
 __all__ = [
     "MIRROR_BASE_URL",
     "IncompleteMirror",
+    "MIRROR_SERIES",
+    "SERIES_INFO",
+    "TOTAL_SERIES",
     "MirrorUnavailable",
     "build_mirror",
     "canonical_code",

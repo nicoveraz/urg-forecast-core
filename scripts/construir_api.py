@@ -108,15 +108,22 @@ SECTIONS = [
                 "load_deis",
                 "urgencias_core.data.series:load_deis",
                 "load_deis",
-                "Filas DEIS (diarias, por causa y grupo de edad) de uno o más "
-                "establecimientos. Acepta el código en cualquiera de sus formas (`24-105` o "
-                "`124105`). La fuente usada queda en `df.attrs['source']`.",
+                "Filas DEIS diarias de uno o más establecimientos. Acepta el código en "
+                "cualquiera de sus formas (`24-105` o `124105`). Con `serie` cuenta solo una "
+                "causa o un grupo de edad en vez del total. La fuente usada queda en "
+                "`df.attrs['source']`.",
                 params=[
                     ("codes", "lista de códigos DEIS"),
                     ("start_year", "primer año (por defecto 2022; 2020-2021 siempre se excluyen)"),
                     ("offline", "usar el snapshot incluido, sin red"),
                     ("source", '`"repo"` (copia semanal, liviana) o `"deis"` (archivos completos)'),
                     ("cache_dir", "dónde guardar las descargas"),
+                    (
+                        "serie",
+                        '`"total"` (por defecto) o una serie de la copia semanal: '
+                        '`"respiratorias"`, `"circulatorias"`, `"traumatismos"`, `"transito"`, '
+                        '`"pediatricas"`, `"respiratorias_pediatricas"`, `"mayores"`',
+                    ),
                 ],
                 returns="DataFrame con `date`, `facility_code`, `facility_name`, `cause_group`, "
                 "`age_group`, `count`. Lanza `NoDataError` si no hay datos.",

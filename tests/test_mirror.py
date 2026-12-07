@@ -30,6 +30,15 @@ def _raw_zip(path: Path, year: int, snap: pd.DataFrame) -> None:
             "IdCausa": sub["cause_id"],
             "GlosaCausa": sub["cause_group"],
             "Total": sub["count"],
+            # Age groups: a fixed split of the total (the snapshot has no ages).
+            "Menores_1": sub["count"] // 20,
+            "De_1_a_4": sub["count"] // 10,
+            "De_5_a_14": sub["count"] // 10,
+            "De_15_a_64": sub["count"]
+            - sub["count"] // 20
+            - 2 * (sub["count"] // 10)
+            - sub["count"] // 5,
+            "De_65_y_mas": sub["count"] // 5,
             "fecha": pd.to_datetime(sub["date"]).dt.strftime("%d/%m/%Y"),
             "GLOSATIPOESTABLECIMIENTO": "Hospital",
             "NombreRegion": "De Los Lagos",
@@ -68,7 +77,7 @@ def built(tmp_path_factory):
     # Pre-seed a cache as if the files had been downloaded from the repo.
     cache = tmp / "cache"
     (cache / "espejo").mkdir(parents=True)
-    for f in ("diario.parquet", "establecimientos.csv", "meta.json"):
+    for f in ("diario.parquet", "diario_series.parquet", "establecimientos.csv", "meta.json"):
         (cache / "espejo" / f).write_bytes((out / f).read_bytes())
     return {"out": out, "meta": meta, "cache": cache, "snap": snap}
 
@@ -129,6 +138,66 @@ def test_buscar_uses_mirror(built, capsys) -> None:
     assert cli.main(["buscar", "frutillar", "--cache", str(built["cache"])]) == 0
     out = capsys.readouterr().out
     assert "24-115" in out and "Hospital" in out and "Frutillar" in out
+
+
+def test_series_by_cause_and_age(built) -> None:
+    snap = built["snap"].assign(date=lambda d: pd.to_datetime(d["date"]))
+    wide = pd.read_parquet(built["out"] / "diario_series.parquet")
+    daily = pd.read_parquet(built["out"] / "diario.parquet")
+    assert list(wide.columns) == ["facility_code", "date", *mirror_mod.MIRROR_SERIES]
+    assert built["meta"]["series"] == list(mirror_mod.MIRROR_SERIES)
+    assert len(wide) == len(daily)  # same rows as the totals
+    assert not wide.duplicated(["facility_code", "date"]).any()
+
+    one = snap[snap["facility_code"] == "24-105"]
+    # by cause id, whatever the label says (it changed in 2025)
+    resp = one[one["cause_id"].astype(str) == "2"].groupby("date")["count"].sum()
+    total = one[one["cause_id"].astype(str) == "1"].groupby("date")["count"].sum()
+    got = wide[wide["facility_code"] == "24-105"].set_index("date")
+    assert (got["respiratorias"].reindex(resp.index) == resp).all()
+    assert (got["pediatricas"].reindex(total.index) == total // 20 + 2 * (total // 10)).all()
+    assert (got["mayores"].reindex(total.index) == total // 5).all()
+    assert (got["respiratorias_pediatricas"] <= got["respiratorias"]).all()
+    assert got["respiratorias"].sum() > 0 and got["transito"].sum() > 0
+
+    rows = mirror_mod.mirror_rows({"24-105"}, cache_dir=built["cache"], serie="respiratorias")
+    weekly = weekly_series(rows, "24-105")
+    assert weekly["count"].sum() <= weekly_series(snap, "24-105")["count"].sum()
+    assert int(rows["count"].sum()) == int(resp.sum())
+    with pytest.raises(ValueError, match="serie desconocida"):
+        mirror_mod.mirror_rows({"24-105"}, cache_dir=built["cache"], serie="dental")
+
+
+def test_load_deis_with_a_series(built, tmp_path) -> None:
+    from urgencias_core.data.series import NoDataError
+
+    df = load_deis(["24-105"], cache_dir=built["cache"], source="repo", serie="pediatricas")
+    assert df.attrs["serie"] == "pediatricas"
+    total = load_deis(["24-105"], cache_dir=built["cache"], source="repo")
+    assert total.attrs["serie"] == "total"
+    assert 0 < df["count"].sum() < total["count"].sum()
+    res = run_forecast(weekly_series(df, "24-105"), 4, origins=1)
+    assert len(res.forecast) == 4
+    with pytest.raises(NoDataError, match="solo está en la copia semanal"):
+        load_deis(["24-105"], offline=True, serie="pediatricas")
+    with pytest.raises(NoDataError, match="solo está en la copia semanal"):
+        load_deis(["24-105"], cache_dir=tmp_path, source="deis", serie="pediatricas")
+    with pytest.raises(ValueError, match="serie desconocida"):
+        load_deis(["24-105"], cache_dir=built["cache"], serie="dental")
+
+
+def test_series_option_in_the_command(built, tmp_path, capsys) -> None:
+    from urgencias_core import cli
+
+    args = ["24-105", "--serie", "respiratorias", "--cache", str(built["cache"])]
+    assert cli.main(["analizar", *args, "-o", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "Hospital de Puerto Montt (respiratorias)" in out
+    assert "solo causas del sistema respiratorio" in out
+    assert "atenciones totales por semana" not in out
+    assert (tmp_path / "24-105_hospital-de-puerto-montt-respiratorias").is_dir()
+    assert cli.main(["analizar", "24-105", "--serie", "respiratorias", "--offline"]) == 1
+    assert "solo está en la copia semanal" in capsys.readouterr().err
 
 
 def test_build_refuses_to_lose_a_year(built, tmp_path, monkeypatch) -> None:

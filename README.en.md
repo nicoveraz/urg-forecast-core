@@ -125,7 +125,8 @@ on the repository's
 [`datos`](https://github.com/nicoveraz/urg-forecast-core/tree/datos) branch. It
 is a few MB and is built once a week with a single DEIS download, so users do
 not load the DEIS server. `--fuente deis` downloads the full yearly DEIS files
-(hundreds of MB each), which also break down by cause and age group.
+(hundreds of MB each), which also carry every cause. The weekly copy includes a
+few series by cause and age (`--serie respiratorias`, `--serie pediatricas`...).
 
 **Download cache.** Downloads go to `./data/external/deis_cache/`, **relative to
 the folder you run the command from**. To share one cache across folders, set
@@ -183,8 +184,9 @@ honest backtest. You do not get:
 - **Tuned models.** They are statistical models with no tuning for your
   establishment, no weather and no local events (except holidays in
   `ArmónicoFeriados`).
-- **Detail.** It forecasts **total weekly attendances only**, not by cause, age
-  or acuity, and not daily or hourly.
+- **Detail.** It forecasts **total weekly attendances** or one of the `--serie`
+  series (respiratory causes, under 15 and a few others), not by acuity, and not
+  daily or hourly. The models were chosen and measured on the total.
 - **Exact intervals.** Step 5 widens them by past error, which does not
   anticipate an unusual season.
 - **Validation.** It has not been validated as a clinical or operational
@@ -284,8 +286,9 @@ Judge what it returns like any other model: by the backtest table.
 
 ### Other ideas
 
-**Other series.** `load_deis` returns daily counts by cause and age group, so
-you can model respiratory causes or pediatrics instead of the total.
+**Other series.** `--serie` (or `load_deis(..., serie=...)`) analyses and
+forecasts respiratory causes, pediatrics (under 15) and a few other series
+instead of the total.
 
 **Chilean calendar.** `urgencias_core.features.calendar_features` builds
 holiday, bridge-day, school-calendar and regional-event features, ready to use

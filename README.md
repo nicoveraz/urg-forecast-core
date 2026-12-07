@@ -124,14 +124,14 @@ Pronóstico con Ensamble: atenciones semanales
 | `--version` | — | Muestra la versión. |
 
 **De dónde salen los datos.** Por defecto (`--fuente repo`) el comando lee una
-copia semanal de los totales diarios de todos los establecimientos, que el
-proyecto publica en la rama
+copia semanal de los totales diarios de todos los establecimientos, más algunas
+series por causa y edad (`--serie`), que el proyecto publica en la rama
 [`datos`](https://github.com/nicoveraz/urg-forecast-core/tree/datos) del
 repositorio. Pesa unos pocos MB y se genera una vez por semana con una sola
 descarga desde el DEIS, para no sobrecargar su servidor con descargas de cada
 usuario. Con `--fuente deis` el comando descarga directamente los archivos
 anuales completos del DEIS (cientos de MB por año), que traen además el detalle
-por causa y grupo de edad.
+de todas las causas.
 
 **Caché de descargas.** Las descargas se guardan en
 `./data/external/deis_cache/`, **relativo a la carpeta desde donde corres el
@@ -225,8 +225,10 @@ hasta un pronóstico con un backtest honesto. Lo que no obtienes:
 - **Modelos ajustados.** Son modelos estadísticos sin ajuste para tu
   establecimiento, sin clima y sin eventos locales (salvo los feriados en
   `ArmónicoFeriados`).
-- **Detalle.** Pronostica **solo el total semanal de atenciones**, sin desglose
-  por causa, edad ni categorización, y no diario ni por hora.
+- **Detalle.** Pronostica **el total semanal de atenciones** o una de las series
+  de `--serie` (causas respiratorias, menores de 15 años y otras), sin
+  categorización, y no diario ni por hora. Los modelos se eligieron y midieron con
+  el total.
 - **Intervalos exactos.** El paso 5 los ensancha según el error pasado, lo que
   no anticipa una temporada inusual.
 - **Validación.** No ha sido validado como herramienta de decisión clínica ni
@@ -496,10 +498,16 @@ tabla de backtest, no la explicación.
 
 ### Otras ideas
 
-**Otras series.** Con `load_deis(..., source="deis")` (los archivos completos del
-DEIS) tienes conteos diarios por causa y grupo de edad, así que puedes analizar y
-pronosticar las causas respiratorias o la urgencia pediátrica en vez del total. La copia
-semanal del repositorio trae solo el total.
+**Otras series.** `--serie` (o `load_deis(..., serie=...)`) analiza y pronostica una serie
+en vez del total: `respiratorias`, `circulatorias`, `traumatismos`, `transito`,
+`pediatricas` (menores de 15 años), `respiratorias_pediatricas` o `mayores` (65 años y
+más). Vienen en la copia semanal del repositorio. Para otras causas,
+`load_deis(..., source="deis")` trae los archivos completos del DEIS.
+
+```bash
+urg-forecast analizar 24-105 --serie respiratorias
+urg-forecast pronosticar 24-105 --serie pediatricas -H 12
+```
 
 **Fuentes externas.** Con la receta de [Agregar un regresor externo](#agregar-un-regresor-externo)
 se puede probar clima, vacunación o vigilancia regional con el mismo rigor. Los dos
