@@ -32,6 +32,12 @@ API puede cambiar entre versiones menores).
   descargar los archivos completos del DEIS. Las causas se eligen por `IdCausa`, porque
   las glosas cambiaron en 2025. `diario.parquet` no cambia. Las series quedan disponibles
   con la primera actualización semanal de datos posterior a esta versión.
+- **Temperatura, lluvia y MP2,5, medidas como regresores: no mejoran.**
+  `experiments/temperatura.py` (Open-Meteo, reanálisis ERA5) y `experiments/mp25.py`
+  (SINCA) las comparan con el Armónico en 40 hospitales, para el total, las causas
+  respiratorias y los menores de 15 años. Ninguna baja la pérdida P80, ni conociendo su
+  valor futuro. El resultado y sus límites están en `docs/regresores.md`. No se agregan al
+  paquete.
 - `CalendarConfig(region=...)`, `regressors.calendar(region=...)` y
   `resolve_models(names, region=...)` (también `available_models` y `extra_models`) para
   elegir la región; sin ella se usa el calendario que comparte la mayoría de las regiones.

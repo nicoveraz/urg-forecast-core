@@ -84,7 +84,8 @@ infecciones respiratorias, no el total (Satia y otros, 2020; ver
 [Referencias](referencias.md)).
 
 Las dos conclusiones son útiles: un resultado negativo bien medido le ahorra trabajo a
-quien venga después.
+quien venga después. Lo mismo vale para la temperatura, la lluvia y el MP2,5, que tampoco
+mejoraron ([más abajo](#temperatura-lluvia-y-mp25-no-mejoran)).
 
 ### Las vacaciones escolares, con las fechas reales
 
@@ -150,6 +151,69 @@ Límites de esta medición:
 
 Lo reproduce `experiments/calendario_escolar.py`. Las fechas, sus fuentes y sus dudas están
 en `src/urgencias_core/features/_data/` (la tabla y su `README`).
+
+### Temperatura, lluvia y MP2,5: no mejoran
+
+Las tres siguen el ciclo anual, que el Armónico ya explica. Lo que puede aportar un
+regresor es la desviación: una semana más fría, más lluviosa o con más humo que lo usual
+para esa época. Se midió en diciembre de 2026 con los mismos 40 hospitales y el mismo
+backtest (ventanas de 4 semanas, pérdida P80, prueba de signos por hospital), para el total
+de atenciones, las causas respiratorias y los menores de 15 años.
+
+- **Temperatura media y lluvia** de la comuna del hospital, por semana DEIS, de la API
+  histórica de Open-Meteo (reanálisis ERA5, celdas de unos 25 km).
+- **MP2,5** de una estación de SINCA (Ministerio del Medio Ambiente) en la ciudad del
+  hospital, promedio semanal en logaritmo. 32 de los 40 hospitales tienen una estación que
+  mide hoy.
+
+Cada variable se probó de dos formas. La primera es la que un pronóstico real puede usar:
+el valor publicado, con una o dos semanas de rezago, y lo usual para la semana en lo que
+todavía no existe. La segunda es un techo: el valor de las mismas semanas que se
+pronostican (`Oráculo`), que nadie tiene por adelantado. Si ni el techo mejora, no sirve
+conseguir un pronóstico del tiempo.
+
+Cada celda: cambio mediano de la pérdida P80 frente al Armónico · ventanas ganadas ·
+hospitales que mejoran / empeoran / sin diferencia.
+
+| Variante | Total | Respiratorias | Menores de 15 años |
+|---|---|---|---|
+| Temperatura, rezago 1 | −0,0 % · 51 % · 0 / 1 / 39 | −0,0 % · 49 % · 0 / 1 / 37 | −0,0 % · 51 % · 1 / 0 / 34 |
+| Temperatura, rezago 2 | +0,1 % · 49 % · 2 / 1 / 37 | +0,1 % · 48 % · 0 / 2 / 36 | −0,1 % · 53 % · 0 / 1 / 34 |
+| Temperatura y lluvia, rezago 1 | −0,1 % · 50 % · 2 / 3 / 35 | +0,2 % · 49 % · 0 / 1 / 37 | −0,4 % · 53 % · 2 / 0 / 33 |
+| Temperatura, oráculo | +0,2 % · 49 % · 1 / 0 / 39 | +0,1 % · 49 % · 0 / 1 / 37 | +0,0 % · 51 % · 0 / 0 / 35 |
+| Temperatura y lluvia, oráculo | −0,3 % · 50 % · 1 / 0 / 39 | +1,0 % · 45 % · 1 / 3 / 34 | −0,1 % · 51 % · 0 / 1 / 34 |
+| MP2,5, rezago 1 | +0,8 % · 44 % · 1 / 7 / 24 | +0,2 % · 46 % · 2 / 0 / 28 | +0,4 % · 45 % · 0 / 3 / 24 |
+| MP2,5, rezago 2 | +0,2 % · 44 % · 1 / 6 / 25 | +0,3 % · 45 % · 1 / 2 / 27 | +0,5 % · 46 % · 2 / 1 / 24 |
+| MP2,5, oráculo | +0,2 % · 48 % · 0 / 0 / 32 | +0,2 % · 45 % · 0 / 1 / 29 | +0,1 % · 51 % · 0 / 0 / 27 |
+
+**Ninguna mejora.** Todas ganan cerca de la mitad de las ventanas, que es lo que da el
+azar, y los hospitales con veredicto `mejora` son los uno o dos de cada 40 que se esperan
+sin efecto alguno. En las ventanas de invierno tampoco: el cambio mediano queda entre
+−1,3 % y +2,1 %. El MP2,5 con rezago empeora el total en 7 hospitales. Ni en Coyhaique,
+Osorno o Temuco, donde el humo de leña multiplica el MP2,5 por diez en invierno, el
+oráculo mejora las atenciones respiratorias.
+
+**Por qué.** El efecto existe, pero es chico frente al error del pronóstico. Ajustado sobre
+toda la serie, una semana 1 °C más cálida que lo usual trae un 0,7 % más de atenciones
+totales y un 1,2 % más de respiratorias (mediana de los hospitales; el signo se invierte
+dos semanas después), y 10 mm más de lluvia, un 0,7 % menos. La temperatura semanal se
+desvía de lo usual 1,4 °C en una semana típica, así que mueve las atenciones cerca de un
+1 %, cuando el error habitual a 4 semanas es varias veces mayor. El frío y el humo del
+invierno ya están en el ciclo anual.
+
+**Lo que esta medición no cubre.**
+
+- **Las series por causa llegan a diciembre de 2025** (26 ventanas, dos inviernos): el
+  servidor del DEIS dejó de entregar el archivo de 2026 mientras se hacía la medición. El
+  total usa datos hasta noviembre de 2026 (36 ventanas, tres inviernos).
+- **Es semanal.** Una ola de calor, un temporal o un episodio crítico de dos días pueden
+  mover las atenciones de esos días sin que se note en la semana.
+- **ERA5 no es una estación.** Suaviza el clima local, sobre todo en la costa y los valles.
+- **El MP2,5 es el validado que SINCA entrega hoy**, que puede diferir del preliminar
+  publicado en su momento, y una estación por ciudad.
+
+No se agregó ninguna de las tres al paquete. Lo reproducen `experiments/temperatura.py` y
+`experiments/mp25.py`, que descargan los datos (sin clave) y corren la comparación.
 
 ## Por qué un intervalo más angosto o más bajo puede ser peor
 
