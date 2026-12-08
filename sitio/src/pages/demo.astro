@@ -167,7 +167,8 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
           <strong>ArmónicoFeriados</strong> suma los feriados que caen en día hábil cada
           semana. <strong>ArmónicoCalendario</strong> agrega los interferiados y los días sin
           clases, con las fechas oficiales del calendario escolar de la región del
-          establecimiento. <strong>ArmónicoFluNet</strong> usa la positividad y llena las semanas que
+          establecimiento; como mejoró en casi todos los hospitales medidos, es uno de los tres
+          modelos que combina Ensamble, el pronóstico de arriba. <strong>ArmónicoFluNet</strong> usa la positividad y llena las semanas que
           aún no se publican con su promedio histórico. <strong>ArmónicoFluNetProy</strong>{" "}
           la proyecta desde la temporada en curso (la línea punteada del gráfico).
         </p>
@@ -581,7 +582,10 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     };
   };
 
-  type RegStats = { n: number; gana: number; pierde: number; p: number; mediana: number | null; total: number | null };
+  type RegStats = {
+    n: number; gana: number; pierde: number; p: number; mediana: number | null; total: number | null;
+    ic?: [number | null, number | null]; // 95 % interval of ``mediana``; absent in data published before 0.8
+  };
   type RegCand = { veredicto: string; todas: RegStats; invierno: RegStats; resto: RegStats };
   type RegSummary = { ventanas: number; ancho: number; sobre: number; corto: number; exceso: number; perdida: number };
   type RegEntry = {
@@ -1144,7 +1148,10 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
         badge.classList.add(VEREDICTO[v.veredicto] ?? "neutro");
         const typical = (x: number | null) =>
           x == null ? "" : `; en la ventana típica, la pérdida P80 ${x < 0 ? "baja" : "sube"} ${pct(Math.abs(x)).replace("+", "")}`;
-        l1.textContent = `Gana ${v.todas.gana} de ${v.todas.n} ventanas${typical(v.todas.mediana)}.`;
+        // the size of the change with its interval says more than the label alone
+        const [lo, hi] = v.todas.ic ?? [null, null];
+        const between = lo == null || hi == null ? "" : ` (intervalo de 95\u00a0%: ${pct(lo)} a ${pct(hi)})`;
+        l1.textContent = `Gana ${v.todas.gana} de ${v.todas.n} ventanas${typical(v.todas.mediana)}${between}.`;
         l2.textContent = `Invierno (may–sep): gana ${v.invierno.gana} de ${v.invierno.n}.`;
         card.addEventListener("click", () => {
           activeReg = k;

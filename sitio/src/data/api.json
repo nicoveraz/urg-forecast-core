@@ -421,10 +421,10 @@
     {
      "id": "compare_models",
      "title": "compare_models",
-     "signature": "compare_models(\n    history: pd.DataFrame,\n    base: tuple[str, Callable[[], Forecaster]],\n    candidate: tuple[str, Callable[[], Forecaster]],\n    horizon_weeks: int = 4,\n    origins: int = 36,\n    step: int = 4,\n    min_train_weeks: int = 104,\n    alpha: float = 0.05,\n    metric: str = \"qloss_80\",\n)",
+     "signature": "compare_models(\n    history: pd.DataFrame,\n    base: tuple[str, Callable[[], Forecaster]],\n    candidate: tuple[str, Callable[[], Forecaster]],\n    horizon_weeks: int = 4,\n    origins: int = 36,\n    step: int = 4,\n    min_train_weeks: int = 104,\n    alpha: float = 0.05,\n    metric: str = \"qloss_80\",\n    positions: int = 1,\n)",
      "module": "urgencias_core.eval.compare",
      "source": "src/urgencias_core/eval/compare.py",
-     "text": "¿El candidato le gana a la base de forma consistente? Ajusta ambos en las mismas ventanas (36 de 4 semanas por defecto), cuenta en cuántas gana, aplica una prueba de signos y separa invierno del resto. Es `urg-forecast comparar`.",
+     "text": "¿El candidato le gana a la base de forma consistente? Ajusta ambos en las mismas ventanas (36 de 4 semanas por defecto), cuenta en cuántas gana, aplica una prueba de signos, da un intervalo de confianza para el tamaño del cambio y separa invierno del resto. Es `urg-forecast comparar`.",
      "params": [
       [
        "history",
@@ -441,11 +441,15 @@
       [
        "metric",
        "qué se compara en cada ventana (por defecto `\"qloss_80\"`)"
+      ],
+      [
+       "positions",
+       "cuántas posiciones de las ventanas se combinan (1 a `step`). Con 1, el veredicto de un establecimiento puede cambiar de una semana a otra; con `step` no, y tarda esas veces más"
       ]
      ],
-     "returns": "`Comparison`: `verdict` (`mejora`, `empeora`, `sin diferencia clara`), `text()`, `summary()`, `windows`.",
+     "returns": "`Comparison`: `verdict` (`mejora`, `empeora`, `sin diferencia clara`), `interval()` (intervalo de 95 % del cambio mediano), `text()`, `summary()`, `windows`.",
      "example": "from urgencias_core import compare_models\nfrom urgencias_core.models.harmonic import HarmonicRegression\n\ncmp = compare_models(semanal, (\"Armónico\", HarmonicRegression),\n                     (\"UltimoAnio\", UltimoAnio), origins=8)\nprint(cmp.text())",
-     "output": "UltimoAnio frente a Armónico, 8 ventanas de 4 semanas: gana 1, pierde 7 (p = 0.07); cambio mediano de la pérdida P80 +19.0 %. Veredicto: sin diferencia clara.",
+     "output": "UltimoAnio frente a Armónico, 8 ventanas de 4 semanas: gana 1, pierde 7 (p = 0.07); cambio mediano de la pérdida P80 +19.0 % (entre -13.7 % y +1142.4 %, con 95 % de confianza). Veredicto: sin diferencia clara.",
      "run": true
     }
    ]

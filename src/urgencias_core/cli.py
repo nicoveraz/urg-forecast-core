@@ -124,11 +124,17 @@ ejemplos:
   urg-forecast comparar 24-105 -m ArmonicoFluNetProy --base Armonico -H 8
   urg-forecast comparar 24-105 -m mi_modelo:MiClase --ventanas 24 --paso 6
   urg-forecast comparar 24-105 -m ArmonicoFeriados --criterio media
+  urg-forecast comparar 24-105 -m ArmonicoFeriados --posiciones 4   # veredicto estable
 
 Ajusta ambos modelos en las mismas ventanas (por defecto 36 ventanas de 4 semanas,
 cada 4 semanas: unos tres inviernos) y cuenta en cuántas gana el candidato, con
 una prueba de signos. Separa invierno (mayo a septiembre) del resto. Con muchos
 establecimientos, uno de cada veinte saldrá "mejora" o "empeora" por azar.
+
+El intervalo (IC) dice cuánto puede valer el cambio mediano: si incluye el cero,
+el veredicto es "sin diferencia clara". Con 36 ventanas el veredicto de un
+establecimiento cambia con facilidad de una semana a otra, porque las ventanas se
+cuentan desde la última semana con datos; --posiciones 4 lo evita.
 
 {BASE_NOTE}
 """
@@ -511,6 +517,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--paso", type=_positive, default=4, metavar="SEMANAS", help="semanas entre ventanas (4)"
     )
     p_cmp.add_argument(
+        "--posiciones",
+        type=_positive,
+        default=1,
+        metavar="N",
+        help="repite la comparación corriendo las ventanas 1, 2... semanas hacia atrás (hasta "
+        "--paso) y combina los resultados: el veredicto deja de depender de la semana en que "
+        "se corre. Tarda N veces más (por defecto 1)",
+    )
+    p_cmp.add_argument(
         "-o",
         "--salida",
         type=Path,
@@ -741,6 +756,13 @@ def _compare(args: argparse.Namespace) -> int:
         return 1
     name = _series_name(facility_name(df, args.codigo), args.serie)
     log.info("Comparando %s contra %s en %s (puede tardar unos minutos)...", cname, bname, name)
+    if args.posiciones > args.paso:
+        print(
+            f"error: --posiciones no puede pasar de --paso ({args.paso}): más allá las "
+            "ventanas se repiten",
+            file=sys.stderr,
+        )
+        return 2
     cmp = compare_models(
         weekly_series(df, args.codigo),
         (bname, bf),
@@ -749,16 +771,24 @@ def _compare(args: argparse.Namespace) -> int:
         origins=args.ventanas,
         step=args.paso,
         metric=CRITERIO[args.criterio],
+        positions=args.posiciones,
     )
     if cmp.n == 0:
         print("error: no hay historia suficiente para ninguna ventana", file=sys.stderr)
         return 1
     s = cmp.summary()
+
+    def between(r) -> str:
+        if r["ic_bajo"] != r["ic_bajo"]:  # NaN: too few windows for an interval
+            return "—"
+        return f"{100 * r['ic_bajo']:+.1f} % a {100 * r['ic_alto']:+.1f} %"
+
     rows = [
         [
             k,
             int(r["ventanas"]),
             f"{100 * r['cambio_mediano']:+.1f} %",
+            between(r),
             f"{100 * r['cambio_total']:+.1f} %",
             int(r["gana"]),
             int(r["pierde"]),
@@ -766,7 +796,8 @@ def _compare(args: argparse.Namespace) -> int:
         ]
         for k, r in s.iterrows()
     ]
-    heads = ["Ventanas", "N", "Cambio mediano", "Cambio total", "Gana", "Pierde", "p"]
+    level = f"IC {100 * (1 - cmp.alpha):.0f} %"
+    heads = ["Ventanas", "N", "Cambio mediano", level, "Cambio total", "Gana", "Pierde", "p"]
     print()
     print(f"{name} ({args.codigo})")
     print(tabulate(rows, headers=heads, tablefmt="psql"))

@@ -184,7 +184,26 @@ p, válido aunque las posiciones compartan semanas) no depende de la semana en q
 corra, pero cuesta cuatro backtests y es más exigente: da `mejora` en 11 hospitales con la
 prueba de signos y en 19 con Wilcoxon. El límite es la cantidad de ventanas, no la prueba:
 con 36, un efecto de este tamaño queda cerca del umbral en muchos hospitales.
-`compare_models` sigue usando la prueba de signos.
+
+**Lo que sí ayuda es mostrar el tamaño con su intervalo.** Desde diciembre de 2026
+`compare_models` (y `urg-forecast comparar`) entrega, junto al veredicto, un intervalo de
+95 % de confianza para el cambio mediano de la pérdida por ventana. Sale de los
+estadísticos de orden, sin suponer una distribución, y es el espejo de la prueba de signos:
+deja fuera el cero exactamente cuando el veredicto es `mejora` o `empeora`. No vuelve más
+estable la etiqueta, pero muestra lo que la etiqueta esconde. Con el calendario oficial el
+intervalo de un hospital típico mide 21 puntos (por ejemplo, de −20 % a +3 %): la mejor
+estimación es una mejora cercana al 10 %, y los datos de un solo hospital no alcanzan para
+descartar que sea cero. En los 40 hospitales y en las cuatro posiciones, el intervalo
+contiene el promedio de las cuatro medianas del hospital: se mueve la etiqueta, no lo que
+el intervalo dice. La demo muestra ese intervalo en cada tarjeta.
+
+**Y hay un veredicto que no depende de la semana, para quien lo necesite.**
+`compare_models(..., positions=4)` (`--posiciones 4`) corre la comparación en las cuatro
+posiciones y las combina: el valor p es dos veces la mediana de los cuatro y el intervalo,
+la mediana de los límites de cada posición. Tarda cuatro veces más y es más exigente (con
+el calendario oficial, `mejora` en 11 hospitales de 40), así que sirve para decidir sobre
+un establecimiento, no para reemplazar la medición en muchos. La demo sigue usando una
+posición.
 
 Lo reproducen `experiments/calendario_escolar.py --quitar N --variantes Calendario` y
 `experiments/veredicto_estable.py`, que lee esas cuatro corridas.
@@ -393,6 +412,7 @@ ventanas y el backtest semana a semana (ver la sección anterior).
 urg-forecast pronosticar 24-105 -m ArmonicoFeriados -m Armonico   # pronóstico con y sin
 urg-forecast comparar 24-105 -m ArmonicoFeriados                  # ¿mejora acá? 36 ventanas
 urg-forecast comparar 24-105 -m ArmonicoCalendario                # con las vacaciones de su región
+urg-forecast comparar 24-105 -m ArmonicoFeriados --posiciones 4   # veredicto que no depende de la semana
 ```
 
 **En Python.** [`examples/04_regresor_externo.py`](https://github.com/nicoveraz/urg-forecast-core/blob/main/examples/04_regresor_externo.py)

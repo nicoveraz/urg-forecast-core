@@ -104,3 +104,52 @@ def test_comparison_detects_an_informative_regressor() -> None:
     assert list(s.index) == ["todas", "invierno", "resto"]
     assert s.loc["todas", "gana"] + s.loc["todas", "pierde"] <= 12
     assert "Veredicto: mejora" in cmp.text()
+
+
+def test_median_interval_mirrors_the_sign_test() -> None:
+    from urgencias_core.eval.compare import median_interval
+
+    rng = np.random.default_rng(0)
+    assert median_interval(np.arange(1.0, 37.0)) == (12.0, 25.0)  # ranks 12 and 25 of 36
+    assert all(np.isnan(median_interval([1.0, 2.0, 3.0, 4.0, 5.0])))  # too few for 95 %
+    assert median_interval([-3.0, -2.0, -1.0, 1.0, 2.0, np.nan, -4.0]) == (-4.0, 2.0)
+    for _ in range(200):
+        x = rng.normal(-0.3, 1.0, size=int(rng.integers(8, 40)))
+        low, high = median_interval(x)
+        wins = int((x < 0).sum())
+        rejects = sign_test(wins, len(x)) < 0.05
+        assert rejects == (high < 0 or low > 0)
+
+
+def test_comparison_reports_an_interval_and_combines_positions() -> None:
+    reg = _regressor()
+    hist = _history(reg, lag=4, beta=300)
+    pair = (
+        ("Armónico", HarmonicRegression),
+        ("ConX", lambda: HarmonicExogenous(reg, ["x"], lag_weeks=4)),
+    )
+    one = compare_models(hist, *pair, horizon_weeks=4, origins=12, step=4, min_train_weeks=104)
+    low, high = one.interval()
+    s = one.summary().loc["todas"]
+    assert (low, high) == (s["ic_bajo"], s["ic_alto"])
+    assert low <= s["cambio_mediano"] <= high < 0  # it improves, and the interval says so
+    assert one.positions == 1 and "position" not in one.windows.columns
+    assert "con 95 % de confianza" in one.text()
+
+    many = compare_models(
+        hist, *pair, horizon_weeks=4, origins=12, step=4, min_train_weeks=104, positions=3
+    )
+    assert many.positions == 3 and many.n == 36
+    assert sorted(many.windows["position"].unique()) == [0, 1, 2]
+    first = many.windows[many.windows["position"] == 0].drop(columns="position")
+    pd.testing.assert_frame_equal(first.reset_index(drop=True), one.windows)
+    # twice the median p-value of the positions, and the median of their bounds
+    ps = []
+    for _, g in many.windows.groupby("position"):
+        d = g["candidate"] - g["base"]
+        ps.append(sign_test(int((d < 0).sum()), int((d != 0).sum())))
+    assert many.summary().loc["todas", "p"] == pytest.approx(min(1.0, 2 * np.median(ps)))
+    assert many.verdict == "mejora"
+    assert "en 3 posiciones" in many.text()
+    with pytest.raises(ValueError, match="positions"):
+        compare_models(hist, *pair, horizon_weeks=4, origins=12, step=4, positions=5)
