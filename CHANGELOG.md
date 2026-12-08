@@ -7,7 +7,7 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
-### Mantenimiento
+### Cambiado
 
 - **El flujo semanal de datos reparte los establecimientos entre trabajos en paralelo.**
   Los pronósticos de la demo y la comparación de regresores se calculan en cuatro partes
