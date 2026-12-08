@@ -56,18 +56,16 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
 - **Un ensamble mejor.** Ensamble pronostica por defecto porque rindió más que elegir un
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
   probar otros miembros (TBATS) o pesos sacados del backtest, siempre frente a la mediana
-  simple de los tres actuales. El calendario escolar como miembro ya se midió (punto
-  siguiente).
-- **El calendario escolar en el modelo por defecto.** Ya se midió a 26 semanas, en SAPU y
-  SUR, por serie y dentro de Ensamble: con `ArmónicoCalendario` en el lugar del Armónico,
-  Ensamble baja la pérdida P80 un 1,6 % en los hospitales (mejor en 34 de 39), un 0,9 % en
-  SAPU y SUR y un 3,0 % en menores de 15 años, sin cambiar la cobertura (ver
+  simple de los tres actuales.
+- **El calendario en los otros miembros de Ensamble.** Desde diciembre de 2026 el miembro
+  armónico de Ensamble es `ArmónicoCalendario`, con los feriados y las vacaciones
+  escolares de la región: Ensamble bajó la pérdida P80 un 1,6 % en los hospitales, un
+  0,9 % en SAPU y SUR y un 3,0 % en menores de 15 años, sin cambiar la cobertura (ver
   [Regresores](regresores.md#a-26-semanas-en-ensamble-en-sapu-y-sur-y-por-serie)).
-  Falta decidir si pasa a ser el modelo por defecto. Para eso el pronóstico tiene que
-  conocer la región del establecimiento (la trae la copia semanal, no un CSV propio), el
-  calendario tiene que cubrir todo el horizonte (hoy llega a 2027 y se agrega un año cada
-  diciembre) y hay que definir qué se usa cuando falta alguno de los dos. También falta
-  probar el calendario en AutoARIMA y MSTL, los otros dos miembros.
+  AutoARIMA y MSTL siguen sin saber del calendario; falta probar dárselo. También falta
+  repetir la comparación entre combinar y elegir con el Ensamble nuevo, y decidir qué se
+  hace con el segundo semestre, cuando un pronóstico de 26 semanas pasa al año siguiente
+  y sus fechas escolares todavía no se publican (hoy se usan ventanas aproximadas).
 - **Granularidad diaria.** Todo es semanal. Pasar a diario exige revisar el rezago con que
   el DEIS completa cada día.
 

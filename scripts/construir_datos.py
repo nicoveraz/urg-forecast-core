@@ -228,7 +228,14 @@ def forecast_one(code: str, out_dir: str, cache_dir: str) -> dict:
         # the package default (Ensamble, uncalibrated), with every model backtested; the
         # lower quantiles feed the WIS column, so the demo can show which model each
         # criterion of --criterio would pick
-        res = run_forecast(weekly, HORIZON, code=code, name=entry["n"], quantiles=WIS_QUANTILES)
+        res = run_forecast(
+            weekly,
+            HORIZON,
+            code=code,
+            name=entry["n"],
+            region=_region(entry["r"]),
+            quantiles=WIS_QUANTILES,
+        )
     except NoDataError as exc:
         return entry | {"ok": False, "motivo": str(exc)}
     except Exception as exc:  # noqa: BLE001 - one bad series must not stop the batch

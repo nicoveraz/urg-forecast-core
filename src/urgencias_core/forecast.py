@@ -4,10 +4,10 @@
 (:mod:`urgencias_core.eval.backtest`) of every model on windows as long as the horizon,
 then the model to use refitted on all history.
 
-By default that model is ``Ensamble`` (the median of AutoARIMA, Armónico and MSTL) and the
-other models are backtested for reference: on live DEIS data for 40 hospitals the ensemble
-beat choosing a model per establishment, whose backtest winner is largely chance
-(docs/modelos.md). ``select_by`` chooses instead: the lowest score in any column of
+By default that model is ``Ensamble`` (the median of AutoARIMA, ArmónicoCalendario and
+MSTL) and the other models are backtested for reference: on live DEIS data for 40
+hospitals the ensemble beat choosing a model per establishment, whose backtest winner is
+largely chance (docs/modelos.md). ``select_by`` chooses instead: the lowest score in any column of
 :data:`~urgencias_core.eval.metrics.CRITERIA`, or a function of the backtest table.
 
 ``calibrate=True`` widens the bands by the backtest errors
@@ -129,6 +129,7 @@ def run_forecast(
     code: str = "",
     name: str = "",
     models: dict[str, Callable[[], Forecaster]] | None = None,
+    region: str | None = None,
     source: str = SOURCE_LIVE,
     origins: int = BACKTEST_ORIGINS,
     step: int = BACKTEST_STEP,
@@ -149,6 +150,10 @@ def run_forecast(
 
     A model that fails to fit is skipped and reported in ``skipped``.
 
+    ``region`` is the establishment's region, in any usual spelling (``"Los Lagos"``,
+    ``"De Los Lagos"``): the default models use its school calendar. Without it they use
+    the calendar most regions share. It is ignored when ``models`` is given.
+
     ``quantiles`` are the ones the backtest scores and the forecast returns: by default
     q50, q80, q90 and q95, plus q5, q10 and q20 when ``select_by="wis"``.
 
@@ -156,7 +161,7 @@ def run_forecast(
     :func:`calibration_factors`, computed from the model's backtest errors. The reported
     backtest coverage is always the raw, uncalibrated one.
     """
-    models = models or default_models()
+    models = models or default_models(region)
     qs = tuple(quantiles) if quantiles else quantiles_for(select_by)
     bt = min(horizon_weeks, MAX_BACKTEST_WEEKS)
     n = len(history)

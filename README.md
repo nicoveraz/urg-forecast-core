@@ -199,9 +199,10 @@ y MINSAL, [tipos de servicios de urgencia](https://www.minsal.cl/servicios-de-ur
    los extremos se descartan, porque el DEIS reporta con rezago). Se excluyen
    2020–2021 por la pandemia, y los archivos 2017–2019 (xlsx/mdb) todavía no se
    leen, así que en la práctica la historia parte en 2022 aunque uses `--desde`.
-3. Mide cinco modelos en tres ventanas de backtest tan largas como el horizonte
+3. Mide seis modelos en tres ventanas de backtest tan largas como el horizonte
    (máximo 26 semanas): seasonal naive como referencia, AutoARIMA, una regresión
-   armónica, MSTL y Ensamble, la mediana de los tres anteriores.
+   armónica sola y con el calendario (feriados y vacaciones escolares de la región),
+   MSTL y Ensamble, la mediana de AutoARIMA, la armónica con calendario y MSTL.
 4. Pronostica con Ensamble, reajustado con toda la historia. Ningún modelo gana
    en todos los establecimientos, pero elegir el que mejor le fue en el backtest
    tampoco sirve: en 40 hospitales, usar siempre Ensamble rindió mejor (ver
@@ -251,20 +252,20 @@ El valor está en lo que le agregues. Para eso son las dos secciones que siguen.
 <!-- sitio:modelos -->
 ## Modelos
 
-Por defecto pronostica Ensamble, y los otros cuatro se miden en el mismo backtest como
-referencia. Hay otros seis para experimentar, que se activan con `-m`:
+Por defecto pronostica Ensamble, y los otros cinco se miden en el mismo backtest como
+referencia. Hay otros cinco para experimentar, que se activan con `-m`:
 
 | Modelo | Por defecto | En pocas palabras |
 |---|---|---|
-| Ensamble | pronostica | mediana de AutoARIMA, Armónico y MSTL |
+| Ensamble | pronostica | mediana de AutoARIMA, ArmónicoCalendario y MSTL |
 | SeasonalNaive | se compara | referencia: la misma semana de años anteriores |
 | AutoARIMA | se compara | ARIMA estacional de 52 semanas, búsqueda acotada |
 | Armónico | se compara | tendencia + ciclo anual (Fourier) + ARIMA en los residuos |
+| ArmónicoCalendario | se compara | Armónico + feriados, interferiados y vacaciones escolares de la región |
 | MSTL | se compara | descomposición estacional + tendencia ETS |
 | TBATS | | estacionalidad trigonométrica con Box-Cox; lento |
 | Theta | | solo tendencia; sirve de contraste |
 | ArmónicoFeriados | | Armónico + feriados chilenos en día hábil |
-| ArmónicoCalendario | | Armónico + feriados, interferiados y vacaciones escolares |
 | ArmónicoFluNet | | Armónico + circulación viral (OMS FluNet); ejemplo de fuente externa |
 | ArmónicoFluNetProy | | igual, pero proyecta la circulación viral en vez de usar su promedio histórico |
 

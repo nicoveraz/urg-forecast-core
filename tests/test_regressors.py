@@ -103,7 +103,57 @@ def test_calendar_regressor_by_region() -> None:
         calendar(region="Mendoza")
 
     assert needs_region(["armonicocalendario"]) and not needs_region(["ArmonicoFeriados"])
-    assert not needs_region(None)
+    assert needs_region(["ensamble"]) and needs_region(None)  # the default models use it
     model = resolve_models(["ArmonicoCalendario"], region="De Los Lagos")["ArmónicoCalendario"]()
     lagos = calendar(region="los_lagos").table()
     pd.testing.assert_frame_equal(model.regressors, lagos)
+
+
+def test_default_ensemble_uses_the_school_calendar_of_the_region() -> None:
+    from functools import partial
+
+    from urgencias_core.models.ensemble import MedianEnsemble
+    from urgencias_core.models.registry import ENSEMBLE_MEMBERS, default_models
+
+    assert "ArmónicoCalendario" in ENSEMBLE_MEMBERS and "Armónico" not in ENSEMBLE_MEMBERS
+    models = default_models(region="De Aisén del Gral. C. Ibáñez del Campo")
+    ensemble = models["Ensamble"]
+    assert isinstance(ensemble, partial) and ensemble.func is MedianEnsemble
+    members = ensemble.args[0]
+    assert tuple(members) == ENSEMBLE_MEMBERS
+    # the very same factories as the single models: the backtest combines, it does not refit
+    assert all(members[m] is models[m] for m in members)
+    aysen = calendar(region="aysen").table()
+    pd.testing.assert_frame_equal(members["ArmónicoCalendario"]().regressors, aysen)
+    general = default_models()["ArmónicoCalendario"]().regressors
+    pd.testing.assert_frame_equal(general, calendar().table())
+    assert not general["school_holiday"].equals(aysen["school_holiday"])
+    with pytest.raises(ValueError, match="región desconocida"):
+        default_models(region="Mendoza")
+
+
+def test_calendar_warns_when_the_school_table_is_out_of_date(monkeypatch) -> None:
+    import logging
+
+    import urgencias_core.features.calendar as cal
+    from urgencias_core.regressors import _calendar_table
+
+    seen: list[str] = []
+
+    class Keep(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            seen.append(record.getMessage())
+
+    # its own handler: the CLI's logging setup stops the package's records from propagating
+    logger = logging.getLogger("urgencias_core.regressors")
+    handler = Keep(level=logging.WARNING)
+    logger.addHandler(handler)
+    try:
+        _calendar_table.__wrapped__("2024-01-01", "2024-03-31", None)
+        assert seen == []
+        old = cal.school_calendar()
+        monkeypatch.setattr(cal, "school_calendar", lambda: old[old["anio"] <= 2023])
+        _calendar_table.__wrapped__("2024-01-01", "2024-03-31", None)
+        assert len(seen) == 1 and "llega hasta 2023" in seen[0]
+    finally:
+        logger.removeHandler(handler)

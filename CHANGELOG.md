@@ -9,13 +9,41 @@ API puede cambiar entre versiones menores).
 
 ### Cambiado
 
+- **Ensamble, el modelo que pronostica por defecto, usa el calendario.** Su miembro
+  armónico pasa a ser `ArmónicoCalendario`: el Armónico con los feriados, los interferiados
+  y las vacaciones escolares de la región del establecimiento. Frente al Ensamble anterior,
+  la pérdida P80 a 26 semanas baja un 1,6 % en los 40 hospitales con más atenciones, un
+  0,9 % en SAPU y SUR y un 3,0 % en las atenciones de menores de 15 años, con la misma
+  cobertura (`docs/regresores.md`). **Los pronósticos cambian** respecto de la 0.6.1, poco
+  en la mayoría de los establecimientos.
+- `ArmónicoCalendario` pasa de opcional a modelo por defecto: se mide en cada backtest,
+  junto al Armónico solo, que queda como referencia y ya no es miembro de Ensamble. El
+  backtest por defecto tiene una fila más.
+- `urg-forecast pronosticar` busca la región del establecimiento en la copia semanal
+  también cuando no se indica `-m`. Si no la encuentra (sin conexión, establecimiento
+  fuera de la lista), usa el calendario escolar que comparte la mayoría de las regiones y
+  lo dice.
+- `extra_models()` ya no recibe `region` ni incluye `ArmónicoCalendario`, y
+  `needs_region(None)` es verdadero, porque los modelos por defecto usan la región.
 - **El flujo semanal de datos reparte los establecimientos entre trabajos en paralelo.**
   Los pronósticos de la demo y la comparación de regresores se calculan en cuatro partes
   cada uno (`scripts/construir_datos.py --parte K/N`) y un trabajo final las junta
-  (`juntar`) y publica. Una corrida completa pasó de 93 a 27 minutos, con los mismos
+  (`juntar`) y publica. Una corrida completa pasó de 93 a unos 26 minutos, con los mismos
   resultados. Si falla una parte de los pronósticos no se publica nada; si falla una de
   los regresores, se publica sin ese ejemplo, como antes. Al lanzarlo a mano se puede
   desmarcar `publicar` para probarlo sin tocar la rama `datos`.
+
+### Agregado
+
+- `run_forecast(..., region=)` y `default_models(region=)`: la región del establecimiento,
+  escrita de cualquier forma usual, para el calendario escolar de los modelos por defecto.
+- Aviso cuando la tabla de fechas escolares del paquete quedó atrás (el año en curso no
+  está en ella) y se están usando fechas aproximadas.
+
+### Corregido
+
+- En el sitio, los enlaces a secciones de otra página con tilde o eñe en el título no se
+  reescribían.
 
 ## [0.6.1] - 2026-12-08
 

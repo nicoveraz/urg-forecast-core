@@ -3,7 +3,9 @@
 ``run_forecast`` picks one model per establishment on 3 backtest windows. A companion
 study (``ventanas_backtest.py``) found that this choice does no better than always using
 the Armónico. This script asks whether combining the models does better than choosing:
-``Ensamble``, the median of AutoARIMA, Armónico and MSTL quantile by quantile.
+``Ensamble``, the median of AutoARIMA, Armónico and MSTL quantile by quantile (its
+members when the study was made; ``calendario_ensamble.py`` measures the school calendar
+in the Armónico's place, which is the default since then).
 
 For each establishment it runs one long rolling backtest (24-week windows every 8 weeks).
 At each test window it takes the 3 windows that end before it, as ``run_forecast`` would
@@ -45,7 +47,7 @@ from ventanas_backtest import _weekly, busiest, sign_p
 
 LENGTH, STEP, K = 24, 8, 3  # the 3 windows before a test window are i+3, i+4, i+5
 BASE = ("SeasonalNaive", "AutoARIMA", "Armónico", "MSTL")
-MEMBERS = ("AutoARIMA", "Armónico", "MSTL")  # those of the registry's Ensamble
+MEMBERS = ("AutoARIMA", "Armónico", "MSTL")  # the ensemble of the study, without calendar
 METRICS = ("qloss_80", "wis", "covered")
 MIN_MEDIAN_WEEKLY = 10  # as the demo: skip series with almost no activity
 
@@ -65,14 +67,15 @@ def one(args: tuple[str, str, str, int]) -> pd.DataFrame:
     from urgencias_core.eval.backtest import backtest
     from urgencias_core.eval.calibration import apply_calibration, calibration_factors
     from urgencias_core.eval.metrics import WIS_QUANTILES, score
-    from urgencias_core.models.registry import default_models
+    from urgencias_core.models.registry import available_models
 
     weekly = _weekly(code, cache, serie)
     if weekly["count"].tail(52).median() < MIN_MEDIAN_WEEKLY:
         return pd.DataFrame()
     if drop:
         weekly = weekly.iloc[:-drop]
-    run = backtest(weekly, default_models(), LENGTH, 40, STEP, quantiles=WIS_QUANTILES)
+    models = {m: f for m, f in available_models().items() if m in BASE}
+    run = backtest(weekly, models, LENGTH, 40, STEP, quantiles=WIS_QUANTILES)
     wins = run.windows  # most recent first, STEP weeks apart
     for w in wins:
         members = [w.preds[m] for m in MEMBERS if m in w.preds]

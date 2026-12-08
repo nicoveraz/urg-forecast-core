@@ -30,11 +30,14 @@ To add your own, write a function that returns a ``Regressor`` (see ``docs/arqui
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -76,8 +79,16 @@ def flunet() -> Regressor:
 
 @lru_cache(maxsize=32)
 def _calendar_table(start: str, end: str, region: str | None) -> pd.DataFrame:
-    from urgencias_core.features.calendar import CalendarConfig, weekly_calendar
+    from urgencias_core.features.calendar import CalendarConfig, school_calendar, weekly_calendar
 
+    last = int(school_calendar()["anio"].max())
+    if pd.Timestamp.today().year > last:  # cached, so it is said once per calendar
+        logger.warning(
+            "El calendario escolar del paquete llega hasta %d: desde %d se usan fechas "
+            "aproximadas de vacaciones. Actualiza urg-forecast-core.",
+            last,
+            last + 1,
+        )
     return weekly_calendar(start, end, CalendarConfig(region=region))
 
 

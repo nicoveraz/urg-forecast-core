@@ -196,7 +196,8 @@ y frente al Armónico solo. En diciembre de 2026 se midió lo que faltaba (copia
 diciembre, `experiments/calendario_ensamble.py`): ventanas de 26 semanas, el horizonte por
 defecto, cada 8 semanas (16 por establecimiento, desde enero de 2024); una muestra al azar
 de SAPU y SUR; las series de atenciones respiratorias y de menores de 15 años; y Ensamble
-con `ArmónicoCalendario` en el lugar del Armónico, frente al Ensamble de hoy.
+con `ArmónicoCalendario` en el lugar del Armónico, frente al Ensamble de entonces (la
+mediana de AutoARIMA, el Armónico solo y MSTL).
 
 Cada celda es el cambio mediano de la pérdida P80 entre los establecimientos y, entre
 paréntesis, en cuántos mejora y en cuántos empeora. Aquí cada establecimiento cuenta una
@@ -227,7 +228,7 @@ ventanas tomadas cada 4 semanas.
   vacaciones. A 4 semanas y frente al Armónico, la pérdida P80 baja entre un 12,9 % y un
   16,6 % según la posición de las ventanas, con veredicto `mejora` en 22 a 27 de 37
   hospitales. En esta serie `ArmónicoCalendario`, por sí solo, rinde más que el Ensamble
-  de hoy (−7,9 % a 26 semanas, mejor en 29 de 36); con el total no hay diferencia clara
+  sin calendario (−7,9 % a 26 semanas, mejor en 29 de 36); con el total no hay diferencia clara
   entre los dos.
 - **En las atenciones respiratorias ayuda poco, y no en las primeras semanas.** A 4
   semanas no hay ganancia clara (entre −0,2 % y −2,6 %; `mejora` en 0 a 2 de 40
@@ -237,6 +238,12 @@ ventanas tomadas cada 4 semanas.
 Para esta medición el calendario se dio por conocido en las 26 semanas. Las fechas de un
 año se publican en noviembre o diciembre del año anterior, así que un pronóstico de 26
 semanas hecho en el segundo semestre usa fechas que todavía no eran oficiales.
+
+Con estos resultados, desde diciembre de 2026 `ArmónicoCalendario` es el miembro armónico
+de Ensamble, el modelo que pronostica por defecto, y se mide en cada backtest junto al
+Armónico solo. La mejora es chica (entre 0,9 % y 3,0 % de la pérdida P80), pero aparece en
+todos los grupos y no cambia la cobertura. Qué región se usa y qué pasa cuando no se
+conoce está en [Modelos](modelos.md#armónicocalendario).
 
 #### Límites
 
@@ -430,5 +437,7 @@ Antes de concluir que sirve:
 - **Documenta el resultado**, aunque sea negativo.
 
 Si gana, se registra como modelo opcional en `models/registry.py` y se suma a
-`available_regressors()` en `regressors.py`. Dónde va cada cosa está en
+`available_regressors()` en `regressors.py`. Para pasar a los modelos por defecto tiene
+que ganar también a 26 semanas, en establecimientos pequeños y dentro de Ensamble, como
+el calendario escolar. Dónde va cada cosa está en
 [Arquitectura](arquitectura.md).

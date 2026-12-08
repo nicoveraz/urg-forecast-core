@@ -1,8 +1,9 @@
 # Elección de modelos
 
-El comando pronostica con Ensamble, la mediana de AutoARIMA, Armónico y MSTL, y muestra
-esos tres y SeasonalNaive como referencia. Esta nota resume por qué son esos modelos, a
-partir de una comparación de octubre de 2026. Por qué se combinan en vez de elegir uno por
+El comando pronostica con Ensamble, la mediana de AutoARIMA, ArmónicoCalendario y MSTL, y
+muestra esos tres, el Armónico solo y SeasonalNaive como referencia. Esta nota resume por
+qué son esos modelos, a partir de una comparación de octubre de 2026, cuando el Armónico
+todavía no llevaba el calendario (eso se midió después: ver [Regresores](regresores.md)). Por qué se combinan en vez de elegir uno por
 establecimiento, como se hacía hasta noviembre de 2026, está en
 [Modelos](modelos.md#combinar-o-elegir). El experimento completo está en
 [`experiments/model_comparison.py`](https://github.com/nicoveraz/urg-forecast-core/blob/main/experiments/model_comparison.py).

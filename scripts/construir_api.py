@@ -277,8 +277,8 @@ SECTIONS = [
                 "run_forecast",
                 "Cada modelo pronostica semanas pasadas que ya se conocen (ventanas tan "
                 "largas como el horizonte, hasta 26 semanas) y se pronostica con Ensamble, "
-                "la mediana de AutoARIMA, Armónico y MSTL, reajustado con toda la historia: "
-                "en 40 hospitales rindió más que elegir el mejor modelo de cada uno. Los "
+                "la mediana de AutoARIMA, ArmónicoCalendario y MSTL, reajustado con toda la "
+                "historia: en 40 hospitales rindió más que elegir el mejor modelo de cada uno. Los "
                 "demás quedan en `backtest` como referencia. `select_by` elige en cambio el "
                 "mejor según un criterio, y con `calibrate=True` las bandas se ensanchan "
                 "según el error que tuvo en esas ventanas.",
@@ -289,6 +289,12 @@ SECTIONS = [
                         "models",
                         "nombre → fábrica; por defecto `default_models()`: Ensamble y sus "
                         "referencias. Sin Ensamble entre ellos, gana el de menor pérdida P80",
+                    ),
+                    (
+                        "region",
+                        'región del establecimiento (`"Los Lagos"`, `"De Los Lagos"`), '
+                        "para el calendario escolar de los modelos por defecto; sin ella, el "
+                        "de la mayoría de las regiones. No se usa si pasas `models`",
                     ),
                     (
                         "origins, step",
@@ -401,7 +407,8 @@ SECTIONS = [
                 "urgencias_core.models.registry:resolve_models",
                 "default_models, available_models, resolve_models",
                 "Los modelos por nombre. `default_models()` son los que se miden por defecto: "
-                "Ensamble, que pronostica, y SeasonalNaive, AutoARIMA, Armónico y MSTL como "
+                "Ensamble, que pronostica, y SeasonalNaive, AutoARIMA, Armónico, "
+                "ArmónicoCalendario y MSTL como "
                 "referencia; `available_models()` suma los opcionales; `resolve_models` "
                 "acepta nombres sin tildes ni mayúsculas, o `'archivo:Clase'` para uno propio.",
                 params=[
@@ -409,7 +416,8 @@ SECTIONS = [
                     (
                         "region",
                         "región del establecimiento, para el calendario escolar de "
-                        "`ArmónicoCalendario`; sin ella, el de la mayoría de las regiones",
+                        "`ArmónicoCalendario` y de Ensamble; sin ella, el de la mayoría de las "
+                        "regiones",
                     ),
                 ],
                 returns="dict nombre → fábrica (una instancia nueva por ajuste).",

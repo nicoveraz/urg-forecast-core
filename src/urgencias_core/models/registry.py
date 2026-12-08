@@ -1,10 +1,10 @@
 """The built-in models by name: what ``-m NAME`` and ``urg-forecast modelos`` see.
 
 - :func:`default_models`: the models backtested by default; :data:`DEFAULT_MODEL` is the
-  one used to forecast.
-- :func:`extra_models`: opt-in models for experimenting. ``ArmónicoCalendario`` uses the
-  school calendar of the establishment's region when ``region`` is given
-  (:func:`needs_region` tells whether a list of names includes such a model).
+  one used to forecast. ``ArmónicoCalendario``, and ``Ensamble`` through it, use the school
+  calendar of the establishment's region when ``region`` is given (:func:`needs_region`
+  tells whether a list of names includes such a model).
+- :func:`extra_models`: opt-in models for experimenting.
 - :data:`MODEL_INFO`: one-line descriptions (Spanish, shown to users).
 - :func:`resolve_models`: names (case- and accent-insensitive) or ``"module:Class"``.
 
@@ -34,7 +34,13 @@ FAST_ARIMA = dict(approximation=True, max_p=2, max_q=2, max_P=1, max_Q=1)
 # The model used to forecast unless a criterion asks to choose one (run_forecast). On live
 # DEIS data for 40 hospitals it beat choosing a model per establishment (docs/modelos.md).
 DEFAULT_MODEL = "Ensamble"
-ENSEMBLE_MEMBERS = ("AutoARIMA", "Armónico", "MSTL")
+# Until 0.6.1 the harmonic member was the plain Armónico. With the holidays and the school
+# calendar in its place the ensemble's P80 loss fell in hospitals, SAPU and SUR, at 4 and
+# at 26 weeks, with the same coverage (docs/regresores.md).
+ENSEMBLE_MEMBERS = ("AutoARIMA", "ArmónicoCalendario", "MSTL")
+
+# Models whose regressors depend on the establishment's region (the school calendar).
+REGIONAL_MODELS = ("ArmónicoCalendario", DEFAULT_MODEL)
 
 
 def _mstl() -> Forecaster:
@@ -44,19 +50,26 @@ def _mstl() -> Forecaster:
     return StatsForecastWrapper(model, name="MSTL")
 
 
-def default_models() -> dict[str, Callable[[], Forecaster]]:
+def default_models(region: str | None = None) -> dict[str, Callable[[], Forecaster]]:
     """Factories for the models backtested by default (fresh instance per fit).
 
-    ``Ensamble`` (:data:`DEFAULT_MODEL`), the median of AutoARIMA, Armónico and MSTL, is
-    the one used to forecast. The other four are backtested next to it for reference:
-    SeasonalNaive is the simple benchmark, and a criterion (``select_by``) can choose any
-    of them instead. The ensemble is built from the same factories, so the backtest
-    combines their predictions instead of fitting them twice.
+    ``Ensamble`` (:data:`DEFAULT_MODEL`), the median of AutoARIMA, ArmónicoCalendario and
+    MSTL, is the one used to forecast. The other five are backtested next to it for
+    reference: SeasonalNaive is the simple benchmark, Armónico shows what the calendar
+    adds, and a criterion (``select_by``) can choose any of them instead. The ensemble is
+    built from the same factories, so the backtest combines their predictions instead of
+    fitting them twice.
+
+    ``region`` is the establishment's region, in any usual spelling, for the school
+    calendar of ``ArmónicoCalendario``; without it, the calendar most regions share.
+    Raises ``ValueError`` for a region it does not recognise.
     """
+    calendar(region=region)  # an unknown region fails here, not inside every backtest window
     single: dict[str, Callable[[], Forecaster]] = {
         "SeasonalNaive": SeasonalNaiveBaseline,
         "AutoARIMA": lambda: auto_arima(season_length=SEASON_WEEKS, **FAST_ARIMA),
         "Armónico": HarmonicRegression,
+        "ArmónicoCalendario": lambda: HarmonicExogenous.from_regressor(calendar(region=region)),
         "MSTL": _mstl,
     }
     members = {k: single[k] for k in ENSEMBLE_MEMBERS}
@@ -80,21 +93,12 @@ def _theta() -> Forecaster:
 FLUNET_PROY = {"future": "forecast", "lag_weeks": 1}
 
 
-# Models whose regressors depend on the establishment's region (the school calendar).
-REGIONAL_MODELS = ("ArmónicoCalendario",)
-
-
-def extra_models(region: str | None = None) -> dict[str, Callable[[], Forecaster]]:
-    """Opt-in models for experimenting (``-m NAME``); not compared by default.
-
-    ``region`` is the establishment's region, for the models in :data:`REGIONAL_MODELS`;
-    without it they use the school calendar most regions share.
-    """
+def extra_models() -> dict[str, Callable[[], Forecaster]]:
+    """Opt-in models for experimenting (``-m NAME``); not compared by default."""
     return {
         "TBATS": _tbats,
         "Theta": _theta,
         "ArmónicoFeriados": lambda: HarmonicExogenous.from_regressor(calendar(), ["holidays"]),
-        "ArmónicoCalendario": lambda: HarmonicExogenous.from_regressor(calendar(region=region)),
         "ArmónicoFluNet": HarmonicFluNet,
         "ArmónicoFluNetProy": lambda: HarmonicFluNet(**FLUNET_PROY),
     }
@@ -102,7 +106,7 @@ def extra_models(region: str | None = None) -> dict[str, Callable[[], Forecaster
 
 # One-line descriptions shown by ``urg-forecast modelos``.
 MODEL_INFO = {
-    "Ensamble": "mediana, cuantil a cuantil, de AutoARIMA, Armónico y MSTL",
+    "Ensamble": "mediana, cuantil a cuantil, de AutoARIMA, ArmónicoCalendario y MSTL",
     "SeasonalNaive": "referencia: misma semana de años anteriores (cuantiles empíricos)",
     "AutoARIMA": "ARIMA estacional (52 semanas) con búsqueda acotada",
     "Armónico": "tendencia + ciclo anual con términos de Fourier, ARIMA en los residuos",
@@ -127,8 +131,8 @@ MODEL_INFO = {
 
 def available_models(region: str | None = None) -> dict[str, Callable[[], Forecaster]]:
     """All built-in models: the default battery plus the opt-in extras (see
-    :func:`extra_models` for ``region``)."""
-    return default_models() | extra_models(region)
+    :func:`default_models` for ``region``)."""
+    return default_models(region) | extra_models()
 
 
 def _fold(name: str) -> str:
@@ -139,9 +143,14 @@ def _fold(name: str) -> str:
 
 
 def needs_region(names: list[str] | None) -> bool:
-    """Whether any of ``names`` is a model that depends on the establishment's region."""
+    """Whether any of ``names`` is a model that depends on the establishment's region.
+
+    ``None`` or an empty list means the default models, which do.
+    """
+    if not names:
+        return True
     regional = {_fold(m) for m in REGIONAL_MODELS}
-    return any(_fold(n) in regional for n in names or [])
+    return any(_fold(n) in regional for n in names)
 
 
 def resolve_models(
@@ -150,7 +159,7 @@ def resolve_models(
     """Model factories for ``names``: built-in names or ``"module.path:Class"``.
 
     ``region`` is the establishment's region, used by the models in
-    :data:`REGIONAL_MODELS` (see :func:`extra_models`).
+    :data:`REGIONAL_MODELS` (see :func:`default_models`).
 
     ``None`` or an empty list returns :func:`default_models`. A custom class is
     imported from the given module and must be constructible without arguments
@@ -158,7 +167,7 @@ def resolve_models(
     protocol. Raises ``ValueError`` for unknown names or bad imports.
     """
     if not names:
-        return default_models()
+        return default_models(region)
     builtin = available_models(region)
     lookup = {_fold(k): k for k in builtin}
     out: dict[str, Callable[[], Forecaster]] = {}

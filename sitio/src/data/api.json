@@ -261,10 +261,10 @@
     {
      "id": "run_forecast",
      "title": "run_forecast",
-     "signature": "run_forecast(\n    history: pd.DataFrame,\n    horizon_weeks: int,\n    code: str = \"\",\n    name: str = \"\",\n    models: dict[str, Callable[[], Forecaster]] | None = None,\n    source: str = \"DEIS MINSAL (descarga actualizada)\",\n    origins: int = 3,\n    step: int = 8,\n    calibrate: bool = False,\n    select_by: Criterion | None = None,\n    quantiles: tuple[float, ...] | None = None,\n)",
+     "signature": "run_forecast(\n    history: pd.DataFrame,\n    horizon_weeks: int,\n    code: str = \"\",\n    name: str = \"\",\n    models: dict[str, Callable[[], Forecaster]] | None = None,\n    region: str | None = None,\n    source: str = \"DEIS MINSAL (descarga actualizada)\",\n    origins: int = 3,\n    step: int = 8,\n    calibrate: bool = False,\n    select_by: Criterion | None = None,\n    quantiles: tuple[float, ...] | None = None,\n)",
      "module": "urgencias_core.forecast",
      "source": "src/urgencias_core/forecast.py",
-     "text": "Cada modelo pronostica semanas pasadas que ya se conocen (ventanas tan largas como el horizonte, hasta 26 semanas) y se pronostica con Ensamble, la mediana de AutoARIMA, Armónico y MSTL, reajustado con toda la historia: en 40 hospitales rindió más que elegir el mejor modelo de cada uno. Los demás quedan en `backtest` como referencia. `select_by` elige en cambio el mejor según un criterio, y con `calibrate=True` las bandas se ensanchan según el error que tuvo en esas ventanas.",
+     "text": "Cada modelo pronostica semanas pasadas que ya se conocen (ventanas tan largas como el horizonte, hasta 26 semanas) y se pronostica con Ensamble, la mediana de AutoARIMA, ArmónicoCalendario y MSTL, reajustado con toda la historia: en 40 hospitales rindió más que elegir el mejor modelo de cada uno. Los demás quedan en `backtest` como referencia. `select_by` elige en cambio el mejor según un criterio, y con `calibrate=True` las bandas se ensanchan según el error que tuvo en esas ventanas.",
      "params": [
       [
        "history",
@@ -277,6 +277,10 @@
       [
        "models",
        "nombre → fábrica; por defecto `default_models()`: Ensamble y sus referencias. Sin Ensamble entre ellos, gana el de menor pérdida P80"
+      ],
+      [
+       "region",
+       "región del establecimiento (`\"Los Lagos\"`, `\"De Los Lagos\"`), para el calendario escolar de los modelos por defecto; sin ella, el de la mayoría de las regiones. No se usa si pasas `models`"
       ],
       [
        "origins, step",
@@ -297,7 +301,7 @@
      ],
      "returns": "`ForecastResult`: `best` (el modelo que pronostica), `backtest` (error por modelo), `forecast` (`timestamp, q50, q80, q90, q95`), `coverage80`, `interval_scale` (vacío si no se calibró).",
      "example": "from urgencias_core import run_forecast\n\nnombre = \"Hospital de Puerto Montt\"\nres = run_forecast(semanal, 12, code=\"24-105\", name=nombre)\nprint(res.best)\nprint(res.backtest[[\"mae\", \"qloss_80\"]])\nprint(res.forecast[[\"timestamp\", \"q50\", \"q80\"]].head(3))",
-     "output": "Ensamble\n                 mae  qloss_80\nmodel                         \nArmónico       148.5      64.9\nAutoARIMA      173.1      60.8\nEnsamble       155.3      58.0\nMSTL           154.0      58.8\nSeasonalNaive  426.3     269.8\n   timestamp     q50     q80\n0 2026-11-30  2099.7  2163.9\n1 2026-12-07  2027.3  2102.7\n2 2026-12-14  2029.8  2114.8",
+     "output": "Ensamble\n                      mae  qloss_80\nmodel                              \nArmónico            148.5      64.9\nArmónicoCalendario  140.5      63.0\nAutoARIMA           173.1      60.8\nEnsamble            157.3      58.3\nMSTL                154.0      58.8\nSeasonalNaive       426.3     269.8\n   timestamp     q50     q80\n0 2026-11-30  2099.7  2163.9\n1 2026-12-07  2027.3  2102.7\n2 2026-12-14  2029.8  2114.8",
      "run": true
     },
     {
@@ -310,7 +314,7 @@
      "params": [],
      "returns": "",
      "example": "cubiertas, total = res.coverage80\nprint(f\"bajo P80 en {cubiertas} de {total} semanas\")\n# con calibrate=True, cuánto se ensanchó cada banda (1 = nada)\ncal = run_forecast(semanal, 12, calibrate=True)\nprint({k: round(v, 2) for k, v in cal.interval_scale.items()})",
-     "output": "bajo P80 en 25 de 36 semanas\n{'q80': 1.88, 'q90': 1.7, 'q95': 1.37}",
+     "output": "bajo P80 en 25 de 36 semanas\n{'q80': 1.88, 'q90': 1.66, 'q95': 1.37}",
      "run": true
     },
     {
@@ -361,7 +365,7 @@
      "signature": "resolve_models(\n    names: list[str] | None,\n    region: str | None = None,\n)",
      "module": "urgencias_core.models.registry",
      "source": "src/urgencias_core/models/registry.py",
-     "text": "Los modelos por nombre. `default_models()` son los que se miden por defecto: Ensamble, que pronostica, y SeasonalNaive, AutoARIMA, Armónico y MSTL como referencia; `available_models()` suma los opcionales; `resolve_models` acepta nombres sin tildes ni mayúsculas, o `'archivo:Clase'` para uno propio.",
+     "text": "Los modelos por nombre. `default_models()` son los que se miden por defecto: Ensamble, que pronostica, y SeasonalNaive, AutoARIMA, Armónico, ArmónicoCalendario y MSTL como referencia; `available_models()` suma los opcionales; `resolve_models` acepta nombres sin tildes ni mayúsculas, o `'archivo:Clase'` para uno propio.",
      "params": [
       [
        "names",
@@ -369,12 +373,12 @@
       ],
       [
        "region",
-       "región del establecimiento, para el calendario escolar de `ArmónicoCalendario`; sin ella, el de la mayoría de las regiones"
+       "región del establecimiento, para el calendario escolar de `ArmónicoCalendario` y de Ensamble; sin ella, el de la mayoría de las regiones"
       ]
      ],
      "returns": "dict nombre → fábrica (una instancia nueva por ajuste).",
      "example": "from urgencias_core import available_models, default_models\nfrom urgencias_core.models.registry import resolve_models\n\nprint(list(default_models()))\nprint(list(resolve_models([\"armonicoferiados\", \"mstl\"])))\nmodelos = default_models() | {\"UltimoAnio\": UltimoAnio}",
-     "output": "['SeasonalNaive', 'AutoARIMA', 'Armónico', 'MSTL', 'Ensamble']\n['ArmónicoFeriados', 'MSTL']",
+     "output": "['SeasonalNaive', 'AutoARIMA', 'Armónico', 'ArmónicoCalendario', 'MSTL', 'Ensamble']\n['ArmónicoFeriados', 'MSTL']",
      "run": true
     }
    ]

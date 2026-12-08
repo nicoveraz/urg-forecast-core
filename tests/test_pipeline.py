@@ -87,7 +87,9 @@ def test_load_deis_offline_rejects_unknown_facility() -> None:
 
 def test_run_forecast_on_snapshot() -> None:
     df = load_deis(["24-115"], offline=True)
-    result = run_forecast(weekly_series(df, "24-115"), 8, code="24-115", name="Frutillar")
+    result = run_forecast(
+        weekly_series(df, "24-115"), 8, code="24-115", name="Frutillar", region="De Los Lagos"
+    )
     assert result.backtest_weeks == 8
     assert len(result.forecast) == 8
     assert {"q50", "q80", "q90", "q95"} <= set(result.forecast.columns)
@@ -96,6 +98,7 @@ def test_run_forecast_on_snapshot() -> None:
         "SeasonalNaive",
         "AutoARIMA",
         "Armónico",
+        "ArmónicoCalendario",
         "MSTL",
         "Ensamble",
     }
@@ -345,6 +348,7 @@ def test_resolve_models_builtin_custom_and_errors() -> None:
         "SeasonalNaive",
         "AutoARIMA",
         "Armónico",
+        "ArmónicoCalendario",
         "MSTL",
         "Ensamble",
     ]
