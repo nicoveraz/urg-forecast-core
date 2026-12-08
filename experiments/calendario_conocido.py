@@ -11,10 +11,11 @@ were known in each scenario, with two ways of filling the years that were not:
   package, used on that date.
 - scenario ``Atrasado``: only the years before the one of the forecast origin are known.
   A package whose table was not updated for a year.
-- filling ``Aprox``: the fixed windows the package uses today (winter break 12-26 July,
-  summer 20 December - 28 February).
+- filling ``Aprox``: fixed windows (winter break 12-26 July, summer 20 December - 28
+  February), what the package did for years after its table until December 2026.
 - filling ``Anterior``: the dates of the last known year of the region, moved 52 weeks
-  per year, which keeps the weekdays.
+  per year, which keeps the weekdays. What the package does since then
+  (``features.calendar``), after this measurement.
 
 Each of the four models is compared with ``ArmónicoCalendario`` with every date known
 (the oracle of the earlier measurements) and with the plain Armónico, alone and as the
@@ -77,11 +78,13 @@ def dates_as_known(region: str, known: frozenset[int], fill: str) -> dict:
 
     full = {y: d for (r, y), d in cal._school_dates().items() if r == region}
     out = {(region, y): d for y, d in full.items() if y in known}
-    if fill == "Anterior" and known:
-        for year in range(min(full), max(full) + 3):
-            past = [y for y in known if y < year]
-            if year in known or not past:
-                continue
+    for year in range(min(full), max(full) + 3):
+        if year in known:
+            continue
+        # an empty row: the fixed windows, whatever the package does past its table
+        out[(region, year)] = dict.fromkeys(full[max(full)])
+        past = [y for y in known if y < year]
+        if fill == "Anterior" and past:
             last = max(past)
             shift = timedelta(weeks=52 * (year - last))
             out[(region, year)] = {

@@ -59,15 +59,16 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
   probar otros miembros (TBATS) o pesos sacados del backtest, siempre frente a la mediana
   simple de los tres actuales.
-- **El calendario en los otros miembros de Ensamble.** Desde diciembre de 2026 el miembro
-  armónico de Ensamble es `ArmónicoCalendario`, con los feriados y las vacaciones
-  escolares de la región: Ensamble bajó la pérdida P80 un 1,6 % en los hospitales, un
-  0,9 % en SAPU y SUR y un 3,0 % en menores de 15 años, sin cambiar la cobertura (ver
-  [Regresores](regresores.md#a-26-semanas-en-ensamble-en-sapu-y-sur-y-por-serie)).
-  AutoARIMA y MSTL siguen sin saber del calendario; falta probar dárselo. También falta
-  repetir la comparación entre combinar y elegir con el Ensamble nuevo, y decidir qué se
-  hace con el segundo semestre, cuando un pronóstico de 26 semanas pasa al año siguiente
-  y sus fechas escolares todavía no se publican (hoy se usan ventanas aproximadas).
+- **Afinar el calendario en AutoARIMA y MSTL.** Los tres miembros de Ensamble conocen los
+  feriados y las vacaciones escolares de la región: el armónico en su regresión, y
+  AutoARIMA y MSTL con un ajuste que resta el efecto del calendario de la historia y lo
+  suma al pronóstico (ver
+  [Regresores](regresores.md#el-calendario-en-autoarima-y-mstl)). Ensamble bajó la pérdida
+  P80 cerca de un 4 % más. Queda por probar: estimar el efecto dentro del ARIMA
+  (regresores en el propio modelo) en vez de restarlo antes, porque `AutoARIMACalendario`
+  empeora en uno de cada tres hospitales aunque mejore en la mediana; repetir la medición
+  en otras posiciones de las ventanas; y medir con las fechas conocidas a la fecha del
+  pronóstico, que solo se hizo para el miembro armónico.
 - **Granularidad diaria.** Todo es semanal. Pasar a diario exige revisar el rezago con que
   el DEIS completa cada día.
 
@@ -87,7 +88,9 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   con su comparación documentada, aunque el resultado sea negativo.
 - **Mantener y afinar el calendario escolar.** Las fechas oficiales por región cubren
   2022-2027 (`features/_data/calendario_escolar.csv`). Cada diciembre hay que agregar el año
-  siguiente desde las resoluciones que enlaza el Mineduc. Queda por confirmar el receso de
+  siguiente desde las resoluciones que enlaza el Mineduc; mientras no esté, ese año repite
+  las fechas del último, con lo que se conserva cerca de dos tercios de la mejora (ver
+  [Regresores](regresores.md#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)). Queda por confirmar el receso de
   Antofagasta en 2024 (se fija por establecimiento), agregar los años anteriores a 2022 si
   se suma historia, y separar el receso de invierno del verano, que hoy comparten una sola
   variable. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.

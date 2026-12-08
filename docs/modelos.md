@@ -1,9 +1,9 @@
 # Modelos
 
-`urg-forecast` trae once modelos. Por defecto pronostica **Ensamble**, la mediana de
-AutoARIMA, ArmónicoCalendario y MSTL, y mide en el mismo backtest, como referencia,
-SeasonalNaive, AutoARIMA, Armónico, ArmónicoCalendario y MSTL. Los otros cinco están para
-experimentar y se activan con `-m`.
+`urg-forecast` trae trece modelos. Por defecto pronostica **Ensamble**, la mediana de
+AutoARIMACalendario, ArmónicoCalendario y MSTLCalendario, y mide en el mismo backtest, como
+referencia, esos tres, los mismos sin calendario (AutoARIMA, Armónico y MSTL) y
+SeasonalNaive. Los otros cinco están para experimentar y se activan con `-m`.
 Todos son aproximaciones iniciales: ninguno está ajustado a un establecimiento en
 particular.
 
@@ -258,8 +258,8 @@ urg-forecast pronosticar 24-105 --ventanas 6
 
 ### Ensamble
 
-Ajusta AutoARIMA, ArmónicoCalendario y MSTL y toma la mediana de sus pronósticos,
-cuantil por cuantil. Es el que pronostica por defecto. Código en
+Ajusta AutoARIMACalendario, ArmónicoCalendario y MSTLCalendario y toma la mediana de sus
+pronósticos, cuantil por cuantil. Es el que pronostica por defecto. Código en
 `src/urgencias_core/models/ensemble.py`.
 
 - **Para qué sirve:** combinar modelos razonables reduce el error promedio, porque la
@@ -268,8 +268,12 @@ cuantil por cuantil. Es el que pronostica por defecto. Código en
   [Combinar o elegir](#combinar-o-elegir)).
 - **Costo:** el de los tres modelos juntos (unos pocos segundos). En el backtest no se
   ajustan de nuevo: se combinan los pronósticos que ya hicieron.
-- **Región:** a través de `ArmónicoCalendario`, usa el calendario escolar de la región
-  del establecimiento (ver [ArmónicoCalendario](#armónicocalendario)).
+- **Región:** sus tres miembros usan los feriados y el calendario escolar de la región
+  del establecimiento (ver [ArmónicoCalendario](#armónicocalendario) y
+  [AutoARIMACalendario y MSTLCalendario](#autoarimacalendario-y-mstlcalendario)).
+- **Miembros:** hasta la 0.6.1 eran AutoARIMA, Armónico y MSTL; en la 0.7.0 el armónico
+  pasó a llevar el calendario, y después los otros dos. Cada cambio se midió antes (ver
+  [Regresores](regresores.md#las-vacaciones-escolares-con-las-fechas-reales)).
 - **Para experimentar:** `MedianEnsemble` acepta cualquier conjunto de modelos. Pásalo
   como `partial(MedianEnsemble, miembros)`: si los miembros están en el mismo backtest,
   se combinan sus pronósticos en vez de ajustarlos dos veces.
@@ -333,10 +337,13 @@ semanas que se pronostican. Es el miembro armónico de Ensamble.
   conexión, o una serie propia sin región), se usa el calendario que comparte la mayoría
   de las regiones, que es el de la Región Metropolitana; la CLI lo avisa.
 - **Limitación:** la tabla de fechas oficiales cubre de 2022 a 2027 y se agrega un año
-  cada diciembre. Para las fechas fuera de la tabla se usan ventanas aproximadas (receso
-  de invierno del 12 al 26 de julio, verano del 20 de diciembre al 28 de febrero), con
-  las que las vacaciones no aportaban nada. El paquete avisa cuando la tabla quedó atrás:
-  la solución es actualizarlo. En las atenciones respiratorias ayuda poco.
+  cada diciembre. Los años posteriores repiten las fechas del último año de la tabla, en
+  las mismas semanas: con un año de atraso se conserva cerca de dos tercios de la mejora
+  (ver [Regresores](regresores.md#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)).
+  El paquete avisa cuando la tabla quedó atrás: la solución es actualizarlo. Para los
+  años anteriores a 2022 se usan ventanas aproximadas (receso de invierno del 12 al 26 de
+  julio, verano del 20 de diciembre al 28 de febrero), con las que las vacaciones no
+  aportaban nada. En las atenciones respiratorias ayuda poco.
 
 ### MSTL
 
@@ -345,6 +352,25 @@ ETS y le suma la estacionalidad.
 
 - **Para qué sirve:** robusto y muy rápido; buen desempeño general.
 - **Limitación:** necesita al menos dos años completos de historia.
+
+### AutoARIMACalendario y MSTLCalendario
+
+AutoARIMA y MSTL no aceptan regresores. Estos dos modelos les dan igual el calendario: el
+efecto de los feriados, los interferiados y las vacaciones escolares se estima con la
+regresión de `ArmónicoCalendario`, se resta de la historia, el modelo se ajusta sobre lo
+que queda y el efecto de las semanas que se pronostican se suma de vuelta, igual para
+todos los cuantiles. Son, con `ArmónicoCalendario`, los tres miembros de Ensamble. Código
+en `RegressorAdjusted` (`src/urgencias_core/models/exogenous.py`).
+
+- **Para qué sirven:** con el calendario en sus tres miembros, la pérdida P80 de Ensamble
+  baja cerca de un 4 % más en hospitales, en SAPU y SUR y en menores de 15 años, a 4 y a
+  26 semanas, con la misma cobertura. Detalle en
+  [Regresores](regresores.md#el-calendario-en-autoarima-y-mstl).
+- **Limitación:** `AutoARIMACalendario` es irregular por sí solo: mejora en la mayoría de
+  los establecimientos, pero en algunos empeora bastante, porque con otra serie de entrada
+  la búsqueda automática elige otro modelo. En las atenciones respiratorias no aportan.
+- **Para experimentar:** `RegressorAdjusted.from_regressor(modelo, regresor)` hace lo
+  mismo con cualquier modelo y cualquier regresor que se conozca de antemano.
 
 ## Modelos extra
 

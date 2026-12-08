@@ -27,6 +27,10 @@ climatology and of the projection's fit. Projected values are clipped to the ran
 The easiest way in is :meth:`HarmonicExogenous.from_regressor` with a
 :class:`~urgencias_core.regressors.Regressor`, which carries the table and its publication
 rules (see :mod:`urgencias_core.regressors`).
+
+:class:`RegressorAdjusted` gives the same regressors to a model that takes none (AutoARIMA,
+MSTL): their effect is taken out of the history the model is fitted on and added back to
+its forecast.
 """
 
 from __future__ import annotations
@@ -38,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 from urgencias_core.models.harmonic import WEEKS_PER_YEAR, HarmonicRegression
-from urgencias_core.models.protocol import HorizonSpec
+from urgencias_core.models.protocol import Forecaster, HorizonSpec
 
 if TYPE_CHECKING:
     from urgencias_core.regressors import Regressor
@@ -202,6 +206,23 @@ class HarmonicExogenous(HarmonicRegression):
         self._fill = {}
         super().fit(history, target_col)
 
+    def fit_regression(self, history: pd.DataFrame, target_col: str) -> None:
+        """Fit the regression alone, without the model of its residuals.
+
+        Enough for :meth:`effect`, not for ``predict``; :class:`RegressorAdjusted` uses it.
+        """
+        self._origin = pd.to_datetime(history["timestamp"]).iloc[-1]
+        self._fill = {}
+        self._regress(history, target_col)
+
+    def effect(self, timestamps: pd.Series) -> np.ndarray:
+        """What the regressors add to each week of ``timestamps`` (after a fit): their
+        values, as known at the forecast origin, times their coefficients."""
+        if self._beta is None:
+            raise RuntimeError("HarmonicExogenous.effect called before fit")
+        ts = pd.Series(pd.to_datetime(timestamps)).reset_index(drop=True)
+        return self._exog(ts) @ self._beta[-len(self.columns) :]
+
     def regressor_path(self, horizon: HorizonSpec) -> pd.DataFrame:
         """The regressor values the last fit used for each forecast week (after fit).
 
@@ -212,6 +233,79 @@ class HarmonicExogenous(HarmonicRegression):
         idx = pd.Series(future_index(self._last, horizon))
         out = pd.DataFrame(self._exog(idx), columns=list(self.columns))
         out.insert(0, "timestamp", idx)
+        return out
+
+
+class RegressorAdjusted:
+    """A model that takes no regressors, with the effect of external ones taken out of
+    its history and added back to its forecast.
+
+    The effect of each column is its coefficient in the regression of
+    :class:`HarmonicExogenous` (trend, annual cycle and the columns, by least squares),
+    with the same rule of what is published at the forecast origin. ``inner`` is a factory
+    of the model (a fresh one per fit); the other arguments are those of
+    :class:`HarmonicExogenous`. Every quantile moves by the same amount: the regressors
+    shift the forecast, they do not change its width.
+
+    Meant for variables known ahead (the calendar): a holiday week stops being an
+    unexplained dip the model has to absorb, and the forecast dips in the weeks that have
+    one. With ``from_regressor(inner, calendar(region=...))`` it is ``AutoARIMACalendario``
+    and ``MSTLCalendario`` (:mod:`urgencias_core.models.registry`).
+    """
+
+    def __init__(
+        self,
+        inner: Callable[[], Forecaster],
+        regressors: pd.DataFrame | Callable[[], pd.DataFrame],
+        columns: Sequence[str],
+        **kwargs,
+    ) -> None:
+        self.inner = inner
+        self.columns = tuple(columns)
+        self._source = regressors
+        self._kwargs = kwargs
+        self._regression: HarmonicExogenous | None = None
+        HarmonicExogenous(regressors, columns, **kwargs)  # bad arguments fail here, not in fit
+
+    @classmethod
+    def from_regressor(
+        cls,
+        inner: Callable[[], Forecaster],
+        regressor: Regressor,
+        columns: Sequence[str] | None = None,
+        lag_weeks: int = 0,
+        future: str = "climatology",
+        **kwargs,
+    ) -> RegressorAdjusted:
+        """Build from a :class:`~urgencias_core.regressors.Regressor`, as
+        :meth:`HarmonicExogenous.from_regressor` does."""
+        return cls(
+            inner,
+            regressor.load,
+            columns or regressor.columns,
+            lag_weeks=lag_weeks,
+            report_delay_weeks=regressor.report_delay_weeks,
+            future=future,
+            known_future=regressor.known_future,
+            **kwargs,
+        )
+
+    def fit(self, history: pd.DataFrame, target_col: str) -> None:
+        self._regression = HarmonicExogenous(self._source, self.columns, **self._kwargs)
+        self._regression.fit_regression(history, target_col)
+        adjusted = history.copy()
+        effect = self._regression.effect(history["timestamp"])
+        adjusted[target_col] = history[target_col].to_numpy(dtype=float) - effect
+        self._model = self.inner()
+        self._model.fit(adjusted, target_col)
+
+    def predict(self, horizon: HorizonSpec) -> pd.DataFrame:
+        if self._regression is None:
+            raise RuntimeError("RegressorAdjusted.predict called before fit")
+        out = self._model.predict(horizon).reset_index(drop=True)
+        effect = self._regression.effect(out["timestamp"])
+        for col in horizon.quantile_columns:
+            out[col] = out[col].to_numpy(dtype=float) + effect
         return out
 
 
@@ -252,4 +346,10 @@ class HarmonicFluNet(HarmonicExogenous):
         )
 
 
-__all__ = ["FUTURE_MODES", "HarmonicExogenous", "HarmonicFluNet", "project_series"]
+__all__ = [
+    "FUTURE_MODES",
+    "HarmonicExogenous",
+    "HarmonicFluNet",
+    "RegressorAdjusted",
+    "project_series",
+]

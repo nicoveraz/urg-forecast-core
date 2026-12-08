@@ -172,6 +172,34 @@ def test_school_holiday_known_cases() -> None:
     assert off("2024-07-20", "antofagasta") and not off("2024-06-26", "antofagasta")
 
 
+def test_years_after_the_table_repeat_the_last_one() -> None:
+    def off(day: str, region: str | None = None) -> bool:
+        cfg = CalendarConfig(region=region)
+        return bool(calendar_features(pd.to_datetime([day]), cfg)["is_school_holiday"].iloc[0])
+
+    table = school_calendar()
+    last = int(table["anio"].max())
+    row = table[(table["anio"] == last) & (table["region"] == "los_lagos")].iloc[0]
+    start = row["sin_estudiantes_desde"] if pd.notna(row["sin_estudiantes_desde"]) else None
+    start = start or row["inicio_invierno"]
+    for years, weeks in ((1, 52), (2, 104), (5, 261)):
+        first = start + pd.Timedelta(weeks=weeks)
+        assert first.year == last + years and first.weekday() == start.weekday()
+        assert off(str(first.date()), "los_lagos")
+        assert not off(str((first - pd.Timedelta(days=3)).date()), "los_lagos")
+        # summer: classes start the same week as in the last year
+        back = row["inicio_clases"] + pd.Timedelta(weeks=weeks)
+        assert off(str((back - pd.Timedelta(days=1)).date()), "los_lagos")
+        assert not off(str(back.date()), "los_lagos")
+    # each region keeps its own break
+    aysen = table[(table["anio"] == last) & (table["region"] == "aysen")].iloc[0]
+    if aysen["inicio_invierno"] != row["inicio_invierno"]:
+        day = str((aysen["inicio_invierno"] + pd.Timedelta(weeks=52, days=1)).date())
+        assert off(day, "aysen")
+    # before the table there is nothing to repeat: the fixed window
+    assert off("2015-07-20", "los_lagos") and not off("2015-06-30", "los_lagos")
+
+
 def test_school_holiday_differs_by_region_and_from_the_approximation() -> None:
     table = school_calendar().dropna(subset=["inicio_invierno"])
     starts = table.groupby("anio")["inicio_invierno"].nunique()

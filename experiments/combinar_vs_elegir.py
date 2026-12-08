@@ -6,10 +6,11 @@ the Armónico. This script asks whether combining the models does better than ch
 ``Ensamble``, the median of AutoARIMA, Armónico and MSTL quantile by quantile (its
 members when the study was made).
 
-``--calendario`` repeats it with the default models since 0.7.0: ``ArmónicoCalendario``
-(holidays and the school calendar of each establishment's region) joins the models to
-choose from and takes the Armónico's place in ``Ensamble``. The earlier ensemble stays as
-``EnsambleSinCalendario``, to see both on the same windows.
+``--calendario`` repeats it with the default models after 0.7.0: AutoARIMA, the Armónico
+and MSTL with the calendar (holidays and the school calendar of each establishment's
+region) join the models to choose from, and ``Ensamble`` is their median. The earlier
+ensembles stay, to see them on the same windows: ``Ensamble070`` (only the Armónico with
+the calendar, the default of 0.7.0) and ``EnsambleSinCalendario``.
 
 For each establishment it runs one long rolling backtest (24-week windows every 8 weeks).
 At each test window it takes the 3 windows that end before it, as ``run_forecast`` would
@@ -52,8 +53,13 @@ from ventanas_backtest import _weekly, busiest, sign_p
 LENGTH, STEP, K = 24, 8, 3  # the 3 windows before a test window are i+3, i+4, i+5
 BASE = ("SeasonalNaive", "AutoARIMA", "Armónico", "MSTL")
 MEMBERS = ("AutoARIMA", "Armónico", "MSTL")  # the ensemble of the study, without calendar
-CALENDAR = "ArmónicoCalendario"
-CALENDAR_MEMBERS = ("AutoARIMA", CALENDAR, "MSTL")  # the default ensemble since 0.7.0
+# --calendario: the models with the calendar, and the ensembles built with them
+CALENDAR = ("AutoARIMACalendario", "ArmónicoCalendario", "MSTLCalendario")
+ENSEMBLES = {
+    "Ensamble": CALENDAR,  # the default ensemble after 0.7.0
+    "Ensamble070": ("AutoARIMA", "ArmónicoCalendario", "MSTL"),  # the default of 0.7.0
+    "EnsambleSinCalendario": MEMBERS,
+}
 METRICS = ("qloss_80", "wis", "covered")
 MIN_MEDIAN_WEEKLY = 10  # as the demo: skip series with almost no activity
 
@@ -69,8 +75,8 @@ def median_combine(preds: list[pd.DataFrame]) -> pd.DataFrame:
 def one(args: tuple[str, str, str, int, str | None]) -> pd.DataFrame:
     """Per test window and arm: the model used and its raw and calibrated test scores.
 
-    The last item is the establishment's region to add the calendar model and the ensemble
-    built on it (``--calendario``), or ``None`` for the original study.
+    The last item is the establishment's region to add the models with the calendar and
+    the ensembles built on them (``--calendario``), or ``None`` for the original study.
     """
     code, cache, serie, drop, region = args
     warnings.filterwarnings("ignore")
@@ -84,10 +90,8 @@ def one(args: tuple[str, str, str, int, str | None]) -> pd.DataFrame:
         return pd.DataFrame()
     if drop:
         weekly = weekly.iloc[:-drop]
-    base = BASE if region is None else (*BASE, CALENDAR)
-    ensembles = {"Ensamble": MEMBERS}
-    if region is not None:
-        ensembles = {"Ensamble": CALENDAR_MEMBERS, "EnsambleSinCalendario": MEMBERS}
+    base = BASE if region is None else (*BASE, *CALENDAR)
+    ensembles = {"Ensamble": MEMBERS} if region is None else ENSEMBLES
     models = {m: f for m, f in available_models(region or None).items() if m in base}
     run = backtest(weekly, models, LENGTH, 40, STEP, quantiles=WIS_QUANTILES)
     wins = run.windows  # most recent first, STEP weeks apart
@@ -185,7 +189,7 @@ def main() -> int:
     ap.add_argument(
         "--calendario",
         action="store_true",
-        help="con ArmónicoCalendario entre los modelos y en Ensamble (los de la 0.7.0)",
+        help="con los modelos con calendario para elegir y en Ensamble",
     )
     args = ap.parse_args()
 

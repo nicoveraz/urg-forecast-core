@@ -115,7 +115,8 @@ def test_default_ensemble_uses_the_school_calendar_of_the_region() -> None:
     from urgencias_core.models.ensemble import MedianEnsemble
     from urgencias_core.models.registry import ENSEMBLE_MEMBERS, default_models
 
-    assert "ArmónicoCalendario" in ENSEMBLE_MEMBERS and "Armónico" not in ENSEMBLE_MEMBERS
+    # every member knows the calendar; the plain models stay next to them for reference
+    assert all(m.endswith("Calendario") for m in ENSEMBLE_MEMBERS)
     models = default_models(region="De Aisén del Gral. C. Ibáñez del Campo")
     ensemble = models["Ensamble"]
     assert isinstance(ensemble, partial) and ensemble.func is MedianEnsemble
@@ -125,6 +126,10 @@ def test_default_ensemble_uses_the_school_calendar_of_the_region() -> None:
     assert all(members[m] is models[m] for m in members)
     aysen = calendar(region="aysen").table()
     pd.testing.assert_frame_equal(members["ArmónicoCalendario"]().regressors, aysen)
+    for name in ("AutoARIMACalendario", "MSTLCalendario"):
+        adjusted = members[name]()
+        assert adjusted.columns == tuple(calendar().columns)
+        pd.testing.assert_frame_equal(adjusted._source(), aysen)
     general = default_models()["ArmónicoCalendario"]().regressors
     pd.testing.assert_frame_equal(general, calendar().table())
     assert not general["school_holiday"].equals(aysen["school_holiday"])

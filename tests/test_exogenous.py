@@ -7,7 +7,11 @@ import pandas as pd
 import pytest
 
 from urgencias_core.eval.compare import compare_models, sign_test
-from urgencias_core.models.exogenous import HarmonicExogenous, HarmonicFluNet
+from urgencias_core.models.exogenous import (
+    HarmonicExogenous,
+    HarmonicFluNet,
+    RegressorAdjusted,
+)
 from urgencias_core.models.harmonic import HarmonicRegression
 from urgencias_core.models.protocol import HorizonSpec
 
@@ -71,6 +75,61 @@ def test_climatology_needs_lag_at_least_delay_and_columns_must_exist() -> None:
     m = HarmonicExogenous(_regressor(), ["y"])
     with pytest.raises(ValueError, match="lacks columns"):
         m.fit(_history(_regressor(), 0, 0), "count")
+
+
+def test_regressor_adjusted_gives_a_known_event_to_a_model_without_regressors() -> None:
+    from urgencias_core.models.baselines import SeasonalNaiveBaseline
+
+    # an event that moves from year to year (like a winter break), known ahead
+    ts = pd.date_range(TS[0], periods=N + 30, freq="W-MON")
+    rng = np.random.default_rng(3)
+    event = np.zeros(N + 30)
+    for start in range(20, N + 30, 52):
+        event[start + rng.integers(-4, 5)] = 1.0
+    event[N + 3] = 1.0  # one in the forecast weeks, where none fell in earlier years
+    table = pd.DataFrame({"timestamp": ts, "event": event})
+    season = 100 * np.sin(2 * np.pi * np.arange(N) / 52.18)
+    hist = pd.DataFrame(
+        {"timestamp": TS, "count": 1000 + season - 300 * event[:N] + rng.normal(0, 5, N)}
+    )
+    h = HorizonSpec(grain="W-MON", length=8)
+
+    model = RegressorAdjusted(SeasonalNaiveBaseline, table, ["event"], known_future=True)
+    with pytest.raises(RuntimeError, match="before fit"):
+        model.predict(h)
+    model.fit(hist, "count")
+    pred = model.predict(h)
+    plain = SeasonalNaiveBaseline()
+    plain.fit(hist, "count")
+    base = plain.predict(h)
+    # the event week dips by about its effect; the plain model does not know about it
+    assert pred["q50"].iloc[3] < base["q50"].iloc[3] - 200
+    effect = model._regression.effect(pred["timestamp"])
+    assert effect[3] == pytest.approx(-300, abs=30) and np.allclose(np.delete(effect, 3), 0)
+    # every quantile moves by the same amount: the inner model's forecast plus the effect
+    inner = SeasonalNaiveBaseline()
+    adjusted = hist.assign(count=hist["count"] - model._regression.effect(hist["timestamp"]))
+    inner.fit(adjusted, "count")
+    for col in h.quantile_columns:
+        np.testing.assert_allclose(pred[col], inner.predict(h)[col] + effect)
+    # bad arguments fail when the model is built
+    with pytest.raises(ValueError, match="future"):
+        RegressorAdjusted(SeasonalNaiveBaseline, table, ["event"], future="nada")
+
+
+def test_regressor_adjusted_never_uses_unpublished_weeks() -> None:
+    reg = _regressor()
+    hist = _history(reg, lag=2, beta=200)
+    tampered = reg.copy()
+    cutoff = hist["timestamp"].iloc[-1] - pd.Timedelta(weeks=2)
+    tampered.loc[tampered["timestamp"] > cutoff, "x"] = 99.0
+    h = HorizonSpec(grain="W-MON", length=6)
+    preds = []
+    for r in (reg, tampered):
+        m = RegressorAdjusted(HarmonicRegression, r, ["x"], lag_weeks=2, report_delay_weeks=2)
+        m.fit(hist, "count")
+        preds.append(m.predict(h))
+    pd.testing.assert_frame_equal(*preds)
 
 
 def test_flunet_is_an_instance_of_the_generic_model() -> None:

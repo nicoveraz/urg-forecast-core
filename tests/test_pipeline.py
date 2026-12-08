@@ -97,9 +97,11 @@ def test_run_forecast_on_snapshot() -> None:
     assert set(result.backtest.index) == {
         "SeasonalNaive",
         "AutoARIMA",
+        "AutoARIMACalendario",
         "Armónico",
         "ArmónicoCalendario",
         "MSTL",
+        "MSTLCalendario",
         "Ensamble",
     }
     assert result.backtest_origins == 3
@@ -347,9 +349,11 @@ def test_resolve_models_builtin_custom_and_errors() -> None:
     assert list(resolve_models(None)) == [
         "SeasonalNaive",
         "AutoARIMA",
+        "AutoARIMACalendario",
         "Armónico",
         "ArmónicoCalendario",
         "MSTL",
+        "MSTLCalendario",
         "Ensamble",
     ]
 

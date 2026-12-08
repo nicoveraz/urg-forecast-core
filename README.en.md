@@ -157,10 +157,10 @@ The table of health-service prefixes is in the Spanish README.
    dropped, since DEIS reports with a lag). 2020–2021 are excluded (COVID),
    and the 2017–2019 files (xlsx/mdb) are not read yet, so in practice the
    history starts in 2022 even with `--desde`.
-3. Backtests six models over three windows as long as the horizon (max. 26
-   weeks): seasonal naive (reference), AutoARIMA, a harmonic regression alone
-   and with the calendar (holidays and the region's school holidays), MSTL and
-   Ensamble, the median of AutoARIMA, the harmonic with calendar and MSTL.
+3. Backtests eight models over three windows as long as the horizon (max. 26
+   weeks): seasonal naive (reference); AutoARIMA, a harmonic regression and
+   MSTL, each alone and with the calendar (holidays and the region's school
+   holidays); and Ensamble, the median of the three with calendar.
 4. Forecasts with Ensamble, refitted on all the history. No model wins
    everywhere, but picking the backtest winner does not help either: on 40
    hospitals, always using Ensamble did better (see
@@ -208,17 +208,19 @@ The value is in what you add. That is the point of the next two sections.
 
 ## Models
 
-Ensamble forecasts by default; the other five are backtested next to it for reference.
+Ensamble forecasts by default; the other seven are backtested next to it for reference.
 Five more are available for experimenting with `-m`:
 
 | Model | Default | In short |
 |---|---|---|
-| Ensamble | forecasts | median of AutoARIMA, ArmónicoCalendario and MSTL |
+| Ensamble | forecasts | median of AutoARIMACalendario, ArmónicoCalendario and MSTLCalendario |
 | SeasonalNaive | compared | reference: the same week in previous years |
 | AutoARIMA | compared | seasonal ARIMA (52 weeks), bounded search |
+| AutoARIMACalendario | compared | AutoARIMA on the series without the calendar effect, which is added back to the forecast |
 | Armónico | compared | trend + annual cycle (Fourier) + ARIMA on residuals |
 | ArmónicoCalendario | compared | Armónico + holidays, bridge days and the region's school holidays |
 | MSTL | compared | seasonal decomposition + ETS trend |
+| MSTLCalendario | compared | MSTL with the same calendar adjustment |
 | TBATS | | trigonometric seasonality with Box-Cox; slow |
 | Theta | | trend only; a contrast |
 | ArmónicoFeriados | | Armónico + Chilean weekday holidays |

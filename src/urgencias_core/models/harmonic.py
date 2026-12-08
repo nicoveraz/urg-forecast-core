@@ -76,16 +76,20 @@ class HarmonicRegression:
     def _t(self, ts: pd.Series) -> np.ndarray:
         return ((pd.to_datetime(ts) - self._t0).dt.days / 7.0).to_numpy(dtype=float)
 
-    def fit(self, history: pd.DataFrame, target_col: str) -> None:
-        from urgencias_core.models.baselines import auto_arima
-
+    def _regress(self, history: pd.DataFrame, target_col: str) -> tuple[pd.Series, np.ndarray]:
+        """Fit the regression by least squares; return the weeks and its residuals."""
         ts = pd.to_datetime(history["timestamp"]).reset_index(drop=True)
         self._t0 = ts.iloc[0]
         self._last = ts.iloc[-1]
         y = history[target_col].to_numpy(dtype=float)
         X = self._design(self._t(ts), ts)
         self._beta, *_ = np.linalg.lstsq(X, y, rcond=None)
-        resid = y - X @ self._beta
+        return ts, y - X @ self._beta
+
+    def fit(self, history: pd.DataFrame, target_col: str) -> None:
+        from urgencias_core.models.baselines import auto_arima
+
+        ts, resid = self._regress(history, target_col)
         self._resid = auto_arima(season_length=1, quantiles=self.quantiles)
         self._resid.fit(pd.DataFrame({"timestamp": ts, "r": resid}), "r")
 
