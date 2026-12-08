@@ -21,8 +21,14 @@ Not part of the installed package.
 
     uv run python experiments/combinar_vs_elegir.py --espejo CARPETA --out resultados/
 
-``CARPETA`` holds the weekly mirror files (``diario.parquet``, ``establecimientos.csv``,
-``meta.json``) from the repository's ``datos`` branch.
+``--serie`` repeats the study on one of the series by cause or age of the weekly mirror
+(``respiratorias``, ``pediatricas``...) instead of the total of attendances. Establishments
+with a median under 10 attendances a week in that series are skipped. ``--quitar N`` drops
+the last N weeks of every series, which moves every window N weeks back: 0 to 7 give the
+eight possible positions of windows taken 8 weeks apart.
+
+``CARPETA`` holds the weekly mirror files (``diario.parquet``, ``diario_series.parquet``,
+``establecimientos.csv``, ``meta.json``) from the repository's ``datos`` branch.
 """
 
 from __future__ import annotations
@@ -41,6 +47,7 @@ LENGTH, STEP, K = 24, 8, 3  # the 3 windows before a test window are i+3, i+4, i
 BASE = ("SeasonalNaive", "AutoARIMA", "Armónico", "MSTL")
 MEMBERS = ("AutoARIMA", "Armónico", "MSTL")  # those of the registry's Ensamble
 METRICS = ("qloss_80", "wis", "covered")
+MIN_MEDIAN_WEEKLY = 10  # as the demo: skip series with almost no activity
 
 
 def median_combine(preds: list[pd.DataFrame]) -> pd.DataFrame:
@@ -51,16 +58,20 @@ def median_combine(preds: list[pd.DataFrame]) -> pd.DataFrame:
     return out
 
 
-def one(args: tuple[str, str]) -> pd.DataFrame:
+def one(args: tuple[str, str, str, int]) -> pd.DataFrame:
     """Per test window and arm: the model used and its raw and calibrated test scores."""
-    code, cache = args
+    code, cache, serie, drop = args
     warnings.filterwarnings("ignore")
     from urgencias_core.eval.backtest import backtest
     from urgencias_core.eval.calibration import apply_calibration, calibration_factors
     from urgencias_core.eval.metrics import WIS_QUANTILES, score
     from urgencias_core.models.registry import default_models
 
-    weekly = _weekly(code, cache)
+    weekly = _weekly(code, cache, serie)
+    if weekly["count"].tail(52).median() < MIN_MEDIAN_WEEKLY:
+        return pd.DataFrame()
+    if drop:
+        weekly = weekly.iloc[:-drop]
     run = backtest(weekly, default_models(), LENGTH, 40, STEP, quantiles=WIS_QUANTILES)
     wins = run.windows  # most recent first, STEP weeks apart
     for w in wins:
@@ -144,6 +155,8 @@ def main() -> int:
     ap.add_argument("--top", type=int, default=40, help="establecimientos con más atenciones")
     ap.add_argument("--codigos", type=Path, help="archivo con los códigos a usar, en vez de --top")
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--serie", default="total", help="serie de la copia semanal")
+    ap.add_argument("--quitar", type=int, default=0, help="semanas finales que se descartan")
     args = ap.parse_args()
 
     codes = args.codigos.read_text().split() if args.codigos else busiest(args.espejo, args.top)
@@ -152,10 +165,11 @@ def main() -> int:
         # mirror_rows reads <cache>/espejo/; point it at the local copy, no download
         (Path(cache) / "espejo").symlink_to(Path(args.espejo).resolve())
         with ProcessPoolExecutor(args.workers) as pool:
-            parts = list(pool.map(one, [(c, cache) for c in codes]))
+            jobs = [(c, cache, args.serie, args.quitar) for c in codes]
+            parts = list(pool.map(one, jobs))
     skipped = [c for c, p in zip(codes, parts, strict=True) if p.empty]
     if skipped:
-        print("sin historia suficiente para una ventana de prueba:", ", ".join(skipped))
+        print("sin atenciones o historia suficientes:", ", ".join(skipped))
     res = pd.concat(parts, ignore_index=True)
     res.to_csv(args.out / "combinar_por_prueba.csv", index=False)
     text = summary(res)

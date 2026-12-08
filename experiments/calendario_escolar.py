@@ -26,9 +26,12 @@ The verdict of one establishment (a sign test over its 36 windows) depends on wh
 windows fall. ``--quitar N`` drops the last N weeks of every series, which moves every
 window N weeks back: running it with 0, 1, 2 and 3 gives the four possible positions of
 4-week windows taken 4 weeks apart. ``--variantes`` limits the candidates, to save time.
+``--serie`` measures one of the series by cause or age of the weekly mirror
+(``pediatricas``, ``respiratorias``...) instead of the total; establishments with a median
+under 10 attendances a week in that series are skipped.
 
-``CARPETA`` holds the weekly mirror files (``diario.parquet``, ``establecimientos.csv``,
-``meta.json``) from the repository's ``datos`` branch.
+``CARPETA`` holds the weekly mirror files (``diario.parquet``, ``diario_series.parquet``,
+``establecimientos.csv``, ``meta.json``) from the repository's ``datos`` branch.
 """
 
 from __future__ import annotations
@@ -49,6 +52,7 @@ VARIANTS = {  # name -> columns added to the Armónico
     "Invierno": ("holidays", "winter_break"),
 }
 BREAK_MONTHS = (6, 7)
+MIN_MEDIAN_WEEKLY = 10  # as the demo: skip series with almost no activity
 
 
 def _table(region: str | None, exact: bool) -> pd.DataFrame:
@@ -61,10 +65,12 @@ def _table(region: str | None, exact: bool) -> pd.DataFrame:
     return table.assign(winter_break=table["school_holiday"].where(winter, 0.0))
 
 
-def one(args: tuple[str, str, str, int, tuple[str, ...]]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def one(
+    args: tuple[str, str, str, int, tuple[str, ...], str],
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Per base, candidate and part (all windows, break windows): the paired statistics;
     plus the P80 loss of every model on every window."""
-    code, region, cache, drop, variants = args
+    code, region, cache, drop, variants, serie = args
     warnings.filterwarnings("ignore")
     from urgencias_core.data.mirror import mirror_rows
     from urgencias_core.data.series import COVID_EXCLUDE_YEARS, weekly_series
@@ -74,9 +80,11 @@ def one(args: tuple[str, str, str, int, tuple[str, ...]]) -> tuple[pd.DataFrame,
     from urgencias_core.models.exogenous import HarmonicExogenous
     from urgencias_core.models.harmonic import HarmonicRegression
 
-    df = mirror_rows({code}, cache_dir=cache, base_url="", max_age_hours=1e9)
+    df = mirror_rows({code}, cache_dir=cache, base_url="", max_age_hours=1e9, serie=serie)
     df = df[(df["year"] >= 2022) & ~df["year"].isin(COVID_EXCLUDE_YEARS)]
     weekly = weekly_series(df, code)
+    if weekly["count"].tail(52).median() < MIN_MEDIAN_WEEKLY:
+        return pd.DataFrame(), pd.DataFrame()
     if drop:
         weekly = weekly.iloc[:-drop]
     tables = {"Aprox": _table(None, False), "Oficial": _table(school_region(region), True)}
@@ -131,6 +139,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--quitar", type=int, default=0, help="semanas finales que se descartan")
     ap.add_argument("--variantes", nargs="+", choices=list(VARIANTS), default=list(VARIANTS))
+    ap.add_argument("--serie", default="total", help="serie de la copia semanal")
     args = ap.parse_args()
 
     codes = args.codigos.read_text().split() if args.codigos else busiest(args.espejo, args.top)
@@ -141,9 +150,8 @@ def main() -> int:
         # mirror_rows reads <cache>/espejo/; point it at the local copy, no download
         (Path(cache) / "espejo").symlink_to(Path(args.espejo).resolve())
         with ProcessPoolExecutor(args.workers) as pool:
-            jobs = [
-                (c, region.get(c, ""), cache, args.quitar, tuple(args.variantes)) for c in codes
-            ]
+            variants = tuple(args.variantes)
+            jobs = [(c, region.get(c, ""), cache, args.quitar, variants, args.serie) for c in codes]
             parts = list(pool.map(one, jobs))
     res = pd.concat([p[0] for p in parts], ignore_index=True)
     res.to_csv(args.out / "comparaciones.csv", index=False)
@@ -152,7 +160,8 @@ def main() -> int:
     n = res["code"].nunique()
     scores = pd.concat([p[1] for p in parts])
     lines = [
-        f"{n} hospitales, ventanas de {HORIZON} semanas, hasta {WINDOWS} por hospital; "
+        f"{n} hospitales, serie {args.serie}, ventanas de {HORIZON} semanas, hasta {WINDOWS} "
+        f"por hospital; "
         f"orígenes del {scores['origin'].min():%Y-%m-%d} al {scores['origin'].max():%Y-%m-%d}"
     ]
     lines.append(

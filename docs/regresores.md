@@ -172,20 +172,82 @@ muestra la demo, hay que leerlo como una señal débil: lo que sostiene la concl
 la mejora se repite en casi todos los hospitales y en las cuatro posiciones. Las fechas
 aproximadas siguen sin agregar a los feriados en ninguna posición (entre −0,2 % y −1,1 %).
 
-Lo reproduce `experiments/calendario_escolar.py --quitar N --variantes Calendario`.
+**Cambiar la prueba no lo arregla.** Con las mismas ventanas se probaron la prueba de
+rangos con signo de Wilcoxon, que también usa el tamaño de cada diferencia, y una prueba t
+sobre el logaritmo del cociente de las pérdidas. Con Wilcoxon, los hospitales con `mejora`
+para el calendario oficial van de 22 a 26 en vez de 11 a 22, pero el veredicto de un
+hospital es el mismo en las cuatro posiciones solo en 22 de 40 (15 con la prueba de
+signos); con los feriados, en 14 de 40 (10). Donde no hay efecto (las fechas aproximadas
+frente a los feriados), las cuatro pruebas dan veredicto en 0 a 5 hospitales por posición.
+Un veredicto que combine las cuatro posiciones (dos veces la mediana de los cuatro valores
+p, válido aunque las posiciones compartan semanas) no depende de la semana en que se
+corra, pero cuesta cuatro backtests y es más exigente: da `mejora` en 11 hospitales con la
+prueba de signos y en 19 con Wilcoxon. El límite es la cantidad de ventanas, no la prueba:
+con 36, un efecto de este tamaño queda cerca del umbral en muchos hospitales.
+`compare_models` sigue usando la prueba de signos.
 
-Límites de esta medición:
+Lo reproducen `experiments/calendario_escolar.py --quitar N --variantes Calendario` y
+`experiments/veredicto_estable.py`, que lee esas cuatro corridas.
 
-- **Una sola posición de las ventanas** en la tabla principal y en el detalle de abajo
-  (meses, tamaño del efecto): la más favorable de las cuatro para el número de hospitales
+#### A 26 semanas, en Ensamble, en SAPU y SUR y por serie
+
+Las mediciones de arriba son a 4 semanas, en hospitales grandes, con el total de atenciones
+y frente al Armónico solo. En diciembre de 2026 se midió lo que faltaba (copia al 6 de
+diciembre, `experiments/calendario_ensamble.py`): ventanas de 26 semanas, el horizonte por
+defecto, cada 8 semanas (16 por establecimiento, desde enero de 2024); una muestra al azar
+de SAPU y SUR; las series de atenciones respiratorias y de menores de 15 años; y Ensamble
+con `ArmónicoCalendario` en el lugar del Armónico, frente al Ensamble de hoy.
+
+Cada celda es el cambio mediano de la pérdida P80 entre los establecimientos y, entre
+paréntesis, en cuántos mejora y en cuántos empeora. Aquí cada establecimiento cuenta una
+vez, con su pérdida promedio de todas las ventanas. Las filas de 4 semanas usan 38
+ventanas tomadas cada 4 semanas.
+
+| Establecimientos y serie | Ventanas | Armónico con calendario, frente al Armónico | Ensamble con calendario, frente a Ensamble |
+|---|---|---|---|
+| 40 hospitales, total | 4 semanas | −9,8 % (39 / 1) | −2,6 % (36 / 4) |
+| 39 hospitales, total | 26 semanas | −7,3 % (37 / 2) | −1,6 % (34 / 5) |
+| 56 SAPU y SUR, total | 4 semanas | −4,9 % (46 / 10) | −1,8 % (45 / 11) |
+| 56 SAPU y SUR, total | 26 semanas | −3,4 % (48 / 8) | −0,9 % (43 / 13) |
+| 39 hospitales, atenciones respiratorias | 26 semanas | −3,3 % (37 / 2) | −0,8 % (31 / 8) |
+| 36 hospitales, menores de 15 años | 26 semanas | −13,9 % (36 / 0) | −3,0 % (35 / 1) |
+
+- **A 26 semanas el calendario sigue ayudando.** En los hospitales la pérdida P80 del
+  Armónico baja un 8,8 % en las semanas 1 a 4 del pronóstico, un 9,0 % en las semanas 5 a
+  13 y un 5,9 % de la 14 en adelante.
+- **Dentro de Ensamble la mejora es menor, pero aparece en todos los grupos.** El Armónico
+  es uno de tres miembros y la mediana toma su valor solo cuando queda al medio. El WIS
+  baja en la misma medida (−1,8 % en los hospitales a 26 semanas, mejor en 35 de 39) y lo
+  real queda bajo el P80 con la misma frecuencia (81,0 % con y sin calendario). Solo los
+  feriados aportan menos: −0,5 % en los hospitales a 26 semanas y −0,2 % en SAPU y SUR.
+- **En establecimientos pequeños ayuda la mitad.** La muestra son 60 SAPU y SUR elegidos
+  al azar entre los que tienen datos desde 2022; 56 tienen atenciones suficientes (41 SAPU
+  y 15 SUR de 13 regiones, mediana de 400 atenciones por semana; los hospitales, 1.400).
+- **En menores de 15 años es donde más ayuda**, como se esperaba: son quienes salen de
+  vacaciones. A 4 semanas y frente al Armónico, la pérdida P80 baja entre un 12,9 % y un
+  16,6 % según la posición de las ventanas, con veredicto `mejora` en 22 a 27 de 37
+  hospitales. En esta serie `ArmónicoCalendario`, por sí solo, rinde más que el Ensamble
+  de hoy (−7,9 % a 26 semanas, mejor en 29 de 36); con el total no hay diferencia clara
+  entre los dos.
+- **En las atenciones respiratorias ayuda poco, y no en las primeras semanas.** A 4
+  semanas no hay ganancia clara (entre −0,2 % y −2,6 %; `mejora` en 0 a 2 de 40
+  hospitales). A 26 semanas el Armónico con calendario empeora las semanas 1 a 4 (+2,4 %,
+  peor en 27 de 39) y mejora desde la quinta (−4,6 % y −3,0 %).
+
+Para esta medición el calendario se dio por conocido en las 26 semanas. Las fechas de un
+año se publican en noviembre o diciembre del año anterior, así que un pronóstico de 26
+semanas hecho en el segundo semestre usa fechas que todavía no eran oficiales.
+
+#### Límites
+
+- **Una sola posición de las ventanas** en la tabla principal y en el detalle por mes y
+  tamaño del efecto: la más favorable de las cuatro para el número de hospitales
   con `mejora`, no para el tamaño de la mejora.
 - **El receso se conoce de antemano casi siempre.** Los calendarios de 2024 a 2027 se
   fijaron en noviembre o diciembre del año anterior, y el backtest solo usa esos años. En
   2022 el receso se adelantó con dos semanas de aviso; un cambio así no se puede anticipar.
-- **Es el total de atenciones.** El efecto debería ser mayor en la urgencia pediátrica y en
-  las causas respiratorias, que la copia semanal todavía no trae.
-- **Horizonte de 4 semanas y hospitales grandes.** Falta medirlo a 26 semanas, en
-  establecimientos pequeños y como miembro de Ensamble, igual que los feriados.
+- **Dentro de Ensamble solo se probó reemplazar al Armónico.** AutoARIMA y MSTL siguen sin
+  saber del calendario; no se probó darles las mismas variables.
 - **Antofagasta fija el receso por establecimiento**: la tabla usa las fechas de la mayoría
   (2025 y 2026) y la ventana aproximada donde no se pudo confirmar (2024).
 

@@ -33,11 +33,11 @@ LENGTH, STEP = 24, 8  # selection windows of a test window i are i+3, i+4, ... (
 KS = (3, 6, 9)
 
 
-def _weekly(code: str, cache: str) -> pd.DataFrame:
+def _weekly(code: str, cache: str, serie: str = "total") -> pd.DataFrame:
     from urgencias_core.data.mirror import mirror_rows
     from urgencias_core.data.series import COVID_EXCLUDE_YEARS, weekly_series
 
-    df = mirror_rows({code}, cache_dir=cache, base_url="", max_age_hours=1e9)
+    df = mirror_rows({code}, cache_dir=cache, base_url="", max_age_hours=1e9, serie=serie)
     df = df[(df["year"] >= 2022) & ~df["year"].isin(COVID_EXCLUDE_YEARS)]
     return weekly_series(df, code)
 

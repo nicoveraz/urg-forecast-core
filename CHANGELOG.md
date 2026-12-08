@@ -15,6 +15,23 @@ API puede cambiar entre versiones menores).
   sin clases marcadas en el gráfico y su veredicto en el backtest, junto a los feriados y
   la circulación viral.
 
+- **El calendario escolar, medido donde faltaba.** A 26 semanas, `ArmónicoCalendario` baja
+  la pérdida P80 del Armónico un 7,3 % en los hospitales (mejor en 37 de 39), un 3,4 % en
+  una muestra de SAPU y SUR y un 13,9 % en las atenciones de menores de 15 años. Dentro de
+  Ensamble, en el lugar del Armónico, la mejora es de 1,6 %, 0,9 % y 3,0 %, sin cambiar la
+  cobertura. Sigue siendo opcional: la hoja de ruta dice qué falta para que sea el modelo
+  por defecto. Lo reproduce `experiments/calendario_ensamble.py`.
+- **Ensamble, confirmado en las series respiratoria y pediátrica y en las ocho posiciones
+  de las ventanas.** Con el total y con menores de 15 años le gana a elegir un modelo y a
+  cada modelo fijo; con las atenciones respiratorias empata con el Armónico. Frente a
+  elegir, la ventaja en pérdida P80 va de 0,0 % a −4,9 % según la posición (la
+  documentada era −7,4 %); en WIS, de −6,6 % a −9,9 %. `docs/modelos.md` trae las tablas.
+- **Experimentos por serie y por posición.** `experiments/calendario_escolar.py` y
+  `experiments/combinar_vs_elegir.py` aceptan `--serie`, y el segundo, `--quitar`.
+  `experiments/veredicto_estable.py` compara la prueba de signos con Wilcoxon, una prueba
+  t y la combinación de las cuatro posiciones: ninguna da un veredicto estable por
+  establecimiento, así que `compare_models` no cambia.
+
 ### Cambiado
 
 - **La demo avisa que el veredicto de un establecimiento es una señal débil**: con 36
