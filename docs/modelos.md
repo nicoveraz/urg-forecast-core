@@ -66,6 +66,36 @@ evaluó en las 24 semanas siguientes, sin calibrar.
 - **Coincide con la literatura.** Combinar pronósticos estuvo entre lo más preciso de la
   competencia M4 (Makridakis y otros, 2020), y la mediana descarta al modelo que se desvía.
 
+**La ventaja en pérdida P80 depende de dónde caen las ventanas; la del WIS, no.** La tabla
+es una de las ocho posiciones posibles de ventanas tomadas cada 8 semanas. En diciembre de
+2026 se repitió en las ocho (39 hospitales, copia al 6 de diciembre, `--quitar 0` a `7`):
+
+| Ensamble frente a | Pérdida P80 (mediana), de la peor a la mejor posición | Hospitales mejor, de 39 | WIS (mediana) | Hospitales mejor, de 39 |
+|---|---|---|---|---|
+| Elegir el de menor pérdida P80 | 0,0 % a −4,9 % | 19 a 28 | −6,6 % a −9,9 % | 29 a 35 |
+| Siempre Armónico | −3,5 % a −9,1 % | 25 a 29 | −7,0 % a −10,9 % | 27 a 32 |
+| Siempre MSTL | −3,9 % a −7,0 % | 28 a 31 | −5,0 % a −7,4 % | 31 a 34 |
+| Siempre AutoARIMA | −6,6 % a −10,8 % | 31 a 34 | −7,1 % a −8,6 % | 34 a 37 |
+
+Ensamble no pierde en ninguna posición, pero frente a elegir la ventaja en pérdida P80 es
+menor que el −7,4 % de la tabla de arriba, y con las ventanas del 6 de diciembre no
+aparece (0,0 %, mejor en 19 hospitales y peor en 20). En WIS, y frente a cada modelo fijo,
+gana en las ocho.
+
+**En las series por causa o edad se mantiene.** La misma medición con las atenciones
+respiratorias (39 hospitales) y las de menores de 15 años (36), en cuatro posiciones
+(`--serie`, `--quitar 0`, `2`, `4` y `6`):
+
+| Serie | Ensamble frente a elegir, pérdida P80 | WIS | Ensamble frente al Armónico, pérdida P80 | WIS |
+|---|---|---|---|---|
+| Menores de 15 años | −3,6 % a −7,4 % | −9,7 % a −11,4 % | −2,1 % a −8,1 % | −3,8 % a −7,6 % |
+| Atenciones respiratorias | 0,0 % a −4,1 % | −6,1 % a −11,3 % | +0,5 % a +3,8 % | +0,1 % a +1,8 % |
+
+En menores de 15 años Ensamble le gana a elegir y a cada modelo, como con el total. En las
+atenciones respiratorias Ensamble y el Armónico rinden casi igual (el Armónico es mejor en
+20 a 24 hospitales de 39), y los dos superan con claridad a AutoARIMA y a MSTL. No hay una
+serie en que convenga otro modelo por defecto.
+
 Por eso Ensamble pronostica por defecto. Elegir sigue disponible con `--criterio` (o
 `select_by` en `run_forecast`), por ejemplo si tu criterio es otro que la pérdida P80.
 
@@ -316,7 +346,10 @@ baja la pérdida P80 (−2,9 % en la mediana), y en 19 la mejora es consistente 
 región: el calendario completo baja la pérdida P80 cerca de un 10 % (mediana) y no empeora
 en ningún hospital. Los hospitales donde la mejora es consistente por sí sola van de 11 a
 22 de 40 según dónde caigan las ventanas del backtest. Con fechas aproximadas no agregaba
-nada. Detalle y método en [Regresores](regresores.md).
+nada. La mejora se mantiene a 26 semanas (−7,3 %) y es mayor en las atenciones de menores
+de 15 años (−13,9 %). Con `ArmónicoCalendario` en el lugar del Armónico, Ensamble mejora
+un 1,6 % en los hospitales y un 0,9 % en SAPU y SUR; todavía no es el modelo por defecto.
+Detalle y método en [Regresores](regresores.md).
 
 ### ArmónicoFluNet y ArmónicoFluNetProy
 

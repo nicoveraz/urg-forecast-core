@@ -12,9 +12,11 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   que solo muestra el total, y falta decidir si se agregan otras (salud mental, causas
   respiratorias específicas como influenza o neumonía). Cada serie nueva es una línea en
   `MIRROR_SERIES` (`data/mirror.py`), por `IdCausa` y columnas de edad.
-- **Medir los modelos en las series nuevas.** Ensamble y los modelos por defecto se
-  eligieron con el total de atenciones en 40 hospitales. Falta repetir esa medición con las
-  causas respiratorias y la urgencia pediátrica, que tienen un ciclo anual más marcado.
+- **Medir los modelos en las otras series.** Ensamble se eligió con el total de atenciones
+  y ya se confirmó en las atenciones respiratorias y en las de menores de 15 años (ver
+  [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta repetirlo en las demás series
+  (circulatorias, traumatismos, tránsito, 65 años y más) y en establecimientos pequeños,
+  donde las series por causa tienen pocas atenciones por semana.
 - **Historia anterior a la pandemia.** La copia semanal parte en 2021 y 2020–2021 se
   excluyen, así que los modelos entrenan con unos cuatro años y medio. Más temporadas darían
   backtests más confiables y un año típico más estable. Los archivos DEIS 2017–2019 vienen
@@ -45,20 +47,27 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
 - **Un veredicto por establecimiento más estable.** `compare_models` decide `mejora` o
   `empeora` con una prueba de signos sobre 36 ventanas, y un regresor que gana dos de cada
   tres queda justo en el umbral: con el calendario escolar, los hospitales con `mejora` van
-  de 11 a 22 según la semana en que se corra (ver
-  [Regresores](regresores.md#el-veredicto-depende-de-las-ventanas)). Falta una prueba
-  que use también el tamaño de la diferencia o las cuatro posiciones de las ventanas, sin
-  contar dos veces las semanas que comparten.
+  de 11 a 22 según la semana en que se corra. Cambiar la prueba (Wilcoxon, prueba t) no lo
+  resuelve, y combinar las cuatro posiciones de las ventanas da un veredicto que no
+  depende de la semana, pero cuesta cuatro backtests (ver
+  [Regresores](regresores.md#el-veredicto-depende-de-las-ventanas)). Queda decidir si
+  `compare_models` ofrece esa combinación como opción, y cambiar lo que muestra la demo:
+  el tamaño de la mejora con un intervalo dice más que una etiqueta.
 - **Un ensamble mejor.** Ensamble pronostica por defecto porque rindió más que elegir un
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
-  probar otros miembros (TBATS, ArmónicoFeriados) o pesos sacados del backtest, siempre
-  frente a la mediana simple de los tres actuales.
-- **Feriados y vacaciones escolares en los modelos por defecto.** `ArmónicoFeriados` baja
-  la pérdida P80 cerca de un 3 % en la mediana de los 40 hospitales con más atenciones, y
-  `ArmónicoCalendario`, con las vacaciones escolares de cada región, cerca de un 10 %;
-  ninguno empeora en ningún hospital (ver [Regresores](regresores.md)). Hoy son opcionales.
-  Antes de sumarlos a los modelos por defecto falta evaluarlos a 26 semanas (el horizonte
-  por defecto), en establecimientos pequeños (SAPU, SUR) y como miembros de Ensamble.
+  probar otros miembros (TBATS) o pesos sacados del backtest, siempre frente a la mediana
+  simple de los tres actuales. El calendario escolar como miembro ya se midió (punto
+  siguiente).
+- **El calendario escolar en el modelo por defecto.** Ya se midió a 26 semanas, en SAPU y
+  SUR, por serie y dentro de Ensamble: con `ArmónicoCalendario` en el lugar del Armónico,
+  Ensamble baja la pérdida P80 un 1,6 % en los hospitales (mejor en 34 de 39), un 0,9 % en
+  SAPU y SUR y un 3,0 % en menores de 15 años, sin cambiar la cobertura (ver
+  [Regresores](regresores.md#a-26-semanas-en-ensamble-en-sapu-y-sur-y-por-serie)).
+  Falta decidir si pasa a ser el modelo por defecto. Para eso el pronóstico tiene que
+  conocer la región del establecimiento (la trae la copia semanal, no un CSV propio), el
+  calendario tiene que cubrir todo el horizonte (hoy llega a 2027 y se agrega un año cada
+  diciembre) y hay que definir qué se usa cuando falta alguno de los dos. También falta
+  probar el calendario en AutoARIMA y MSTL, los otros dos miembros.
 - **Granularidad diaria.** Todo es semanal. Pasar a diario exige revisar el rezago con que
   el DEIS completa cada día.
 
@@ -81,8 +90,7 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   siguiente desde las resoluciones que enlaza el Mineduc. Queda por confirmar el receso de
   Antofagasta en 2024 (se fija por establecimiento), agregar los años anteriores a 2022 si
   se suma historia, y separar el receso de invierno del verano, que hoy comparten una sola
-  variable. Con la serie pediátrica de la copia semanal (`--serie pediatricas`), repetir
-  la comparación ahí. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
+  variable. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
 
 ### Fuentes revisadas
 
