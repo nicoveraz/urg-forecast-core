@@ -7,6 +7,11 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+## [0.6.1] - 2026-12-08
+
+No cambia el código del paquete: trae el snapshot al día, mediciones nuevas y correcciones
+a la documentación y a la demo.
+
 ### Agregado
 
 - **Las vacaciones escolares en la demo.** La sección "¿Mejora con información externa?"
@@ -14,7 +19,6 @@ API puede cambiar entre versiones menores).
   oficial de la región de cada establecimiento: el pronóstico con y sin él, las semanas
   sin clases marcadas en el gráfico y su veredicto en el backtest, junto a los feriados y
   la circulación viral.
-
 - **El calendario escolar, medido donde faltaba.** A 26 semanas, `ArmónicoCalendario` baja
   la pérdida P80 del Armónico un 7,3 % en los hospitales (mejor en 37 de 39), un 3,4 % en
   una muestra de SAPU y SUR y un 13,9 % en las atenciones de menores de 15 años. Dentro de
@@ -34,6 +38,8 @@ API puede cambiar entre versiones menores).
 
 ### Cambiado
 
+- **El snapshot incluido trae datos hasta el 7 de diciembre de 2026** (antes, hasta el 31
+  de octubre). Es el que usan `--offline`, las pruebas y los ejemplos.
 - **La demo avisa que el veredicto de un establecimiento es una señal débil**: con 36
   ventanas, una más o una menos cambia la etiqueta de una semana a otra. El botón de
   feriados y vacaciones ya no usa el color de la línea del VRS.
@@ -433,7 +439,8 @@ Primera versión pública: el pipeline de referencia empaquetado para `pip insta
 
 - Formato unificado con `ruff format` (se dejó black).
 
-[Sin publicar]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.6.0...HEAD
+[Sin publicar]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.3.0...v0.4.0
