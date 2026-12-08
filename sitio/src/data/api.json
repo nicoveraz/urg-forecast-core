@@ -1,5 +1,5 @@
 {
- "version": "0.6.1",
+ "version": "0.7.0",
  "sections": [
   {
    "id": "inicio",
@@ -16,7 +16,7 @@
      "params": [],
      "returns": "",
      "example": "# pip install urg-forecast-core\nimport urgencias_core\nprint(urgencias_core.__version__)",
-     "output": "0.6.1",
+     "output": "0.7.0",
      "run": true
     },
     {

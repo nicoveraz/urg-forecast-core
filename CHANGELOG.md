@@ -7,6 +7,12 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-08
+
+El modelo por defecto cambia: Ensamble usa los feriados y las vacaciones escolares de la
+región del establecimiento. Los pronósticos de todos los establecimientos cambian, poco en
+la mayoría.
+
 ### Cambiado
 
 - **Ensamble, el modelo que pronostica por defecto, usa el calendario.** Su miembro
@@ -477,7 +483,8 @@ Primera versión pública: el pipeline de referencia empaquetado para `pip insta
 
 - Formato unificado con `ruff format` (se dejó black).
 
-[Sin publicar]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.6.1...HEAD
+[Sin publicar]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nicoveraz/urg-forecast-core/compare/v0.4.0...v0.5.0
