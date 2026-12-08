@@ -4,10 +4,21 @@ name: datos
 # `urg-forecast` reads by default, precompute the demo forecasts, and publish
 # everything to the orphan branch `datos` (force-pushed: one commit, no history,
 # so the repository does not grow). Then rebuild the documentation site.
+#
+# Almost all the time goes into fitting models, so the establishments are split
+# among parallel jobs (`--parte K/N` of scripts/construir_datos.py; N is the
+# length of each matrix) and a last job merges the parts and publishes:
+#
+#   espejo -> demo (4 parts) -> regresor (4 parts) -> publicar
 on:
   schedule:
     - cron: "17 9 * * 2" # Tuesdays 09:17 UTC
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar en la rama datos (desmárcalo para probar el flujo sin publicar)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -18,19 +29,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  construir:
+  espejo:
     runs-on: ubuntu-latest
-    # 93 minutes in December 2026 (demo forecasts 52, regressor example 34). The demo
-    # step grows with every model added to the demo; see docs/roadmap.md, Operación.
-    timeout-minutes: 180
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
           version: "0.10.11"
           enable-cache: false # as in v3; with auto, parallel jobs race to save one key
-      - run: uv python install 3.12
-      - run: uv sync --python 3.12
+      - run: uv sync
 
       - name: Restore DEIS downloads
         uses: actions/cache@v6
@@ -51,15 +59,138 @@ jobs:
       - name: Copy WHO FluNet for Chile (example regressor; never blocks the mirror)
         run: uv run python scripts/construir_datos.py flunet salida || echo "FluNet unavailable this week"
 
-      - name: Precompute demo forecasts
-        run: uv run python scripts/construir_datos.py demo salida --workers 4
+      - uses: actions/upload-artifact@v7
+        with:
+          name: espejo
+          path: salida/
+          retention-days: 3
 
-      - name: Regressor example for the demo (calendar, FluNet; never blocks the publish)
+  demo:
+    needs: espejo
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.10.11"
+          enable-cache: false
+      - run: uv sync
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: espejo
+          path: salida
+
+      - name: Precompute demo forecasts (one part of the establishments)
+        run: >
+          uv run python scripts/construir_datos.py demo salida --workers 4
+          --parte ${{ matrix.parte }}/${{ strategy.job-total }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: demo-${{ matrix.parte }}
+          path: salida/demo/
+          retention-days: 3
+
+  # The worked example of a regressor (calendar, FluNet). It never blocks the publish: if
+  # a part fails, `juntar` leaves the example out and the demo page says so.
+  regresor:
+    needs: demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.10.11"
+          enable-cache: false
+      - run: uv sync
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: espejo
+          path: salida
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: demo-*
+          path: salida/demo
+          merge-multiple: true
+
+      - name: Merge the demo index (it says which establishments are the busiest)
+        run: uv run python scripts/construir_datos.py juntar salida
+
+      - name: Regressor example for the demo (one part of the establishments)
+        run: >
+          uv run python scripts/construir_datos.py regresor salida --workers 4
+          --parte ${{ matrix.parte }}/${{ strategy.job-total }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: regresor-${{ matrix.parte }}
+          # both under salida/demo, which becomes the root of the artifact
+          path: |
+            salida/demo/regresor/
+            salida/demo/regresor.parte-*.json
+          retention-days: 3
+
+  publicar:
+    needs: [espejo, demo, regresor]
+    if: ${{ !cancelled() && needs.demo.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.10.11"
+          enable-cache: false
+      - run: uv sync
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: espejo
+          path: salida
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: demo-*
+          path: salida/demo
+          merge-multiple: true
+      - name: Regressor parts (there may be none)
+        uses: actions/download-artifact@v8
         continue-on-error: true
-        timeout-minutes: 75
-        run: uv run python scripts/construir_datos.py regresor salida --workers 4
+        with:
+          pattern: regresor-*
+          path: salida/demo
+          merge-multiple: true
+
+      - name: Merge the parts
+        run: |
+          uv run python scripts/construir_datos.py juntar salida
+          {
+            echo "Datos hasta el $(jq -r .ultima_fecha salida/meta.json)."
+            echo "Establecimientos con pronóstico: $(jq '[.establecimientos[] | select(.ok)] | length' salida/demo/indice.json) de $(jq '.establecimientos | length' salida/demo/indice.json)."
+            if [ -f salida/demo/regresor.json ]; then
+              echo "Ejemplo de regresores: $(jq '.establecimientos | length' salida/demo/regresor.json) establecimientos."
+            else
+              echo "Sin ejemplo de regresores esta semana."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ls salida/demo/*.parte-*.json > /dev/null 2>&1; then
+            echo "::error::quedaron partes sin unir en salida/demo"
+            exit 1
+          fi
 
       - name: Publish to the datos branch
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publicar }}
         run: |
           cp scripts/LEEME_datos.md salida/README.md
           cd salida
@@ -73,6 +204,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       - name: Rebuild the site with the new demo data
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publicar }}
         run: gh workflow run docs.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: What a run without publishing would have published
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publicar }}
+        run: |
+          echo "No se publicó: corrida de prueba." >> "$GITHUB_STEP_SUMMARY"
+          find salida -type f | sed 's|/[^/]*$||' | sort | uniq -c
+          du -sh salida

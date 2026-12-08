@@ -7,6 +7,16 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- **El flujo semanal de datos reparte los establecimientos entre trabajos en paralelo.**
+  Los pronósticos de la demo y la comparación de regresores se calculan en cuatro partes
+  cada uno (`scripts/construir_datos.py --parte K/N`) y un trabajo final las junta
+  (`juntar`) y publica. Una corrida completa pasó de 93 a 27 minutos, con los mismos
+  resultados. Si falla una parte de los pronósticos no se publica nada; si falla una de
+  los regresores, se publica sin ese ejemplo, como antes. Al lanzarlo a mano se puede
+  desmarcar `publicar` para probarlo sin tocar la rama `datos`.
+
 ## [0.6.1] - 2026-12-08
 
 No cambia el código del paquete: trae el snapshot al día, mediciones nuevas y correcciones

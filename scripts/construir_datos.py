@@ -1,6 +1,6 @@
 """Build the weekly data published on the repository's ``datos`` branch.
 
-Run by .github/workflows/datos.yml. Four steps:
+Run by .github/workflows/datos.yml. Five steps:
 
 1. ``espejo``: download DEIS once and write the mirror (daily totals per
    establishment + metadata) that ``urg-forecast`` reads by default.
@@ -15,6 +15,12 @@ Run by .github/workflows/datos.yml. Four steps:
    ``demo/regresor.json`` for the demo page, plus ``demo/regresor/<code>.json`` with
    what each model predicted week by week in every window (the demo uses it to show why
    a narrower band can be worse). Needs ``flunet`` and ``demo`` first.
+5. ``juntar``: only when the work was split. ``demo`` and ``regresor`` take almost all
+   the time, fitting models, so the workflow splits the establishments among parallel
+   jobs with ``--parte K/N``. Each job writes its establishments' files and a part of the
+   index (``demo/indice.parte-K-de-N.json``, ``demo/regresor.parte-K-de-N.json``);
+   ``juntar`` merges the parts into ``indice.json`` and ``regresor.json`` and deletes
+   them. The result is the same as without ``--parte``.
 
 Usage::
 
@@ -22,6 +28,15 @@ Usage::
     uv run python scripts/construir_datos.py flunet salida/
     uv run python scripts/construir_datos.py demo salida/ --workers 4
     uv run python scripts/construir_datos.py regresor salida/ --workers 4
+
+Split in two, as the workflow does with more parts::
+
+    uv run python scripts/construir_datos.py demo salida/ --parte 1/2
+    uv run python scripts/construir_datos.py demo salida/ --parte 2/2
+    uv run python scripts/construir_datos.py juntar salida/
+    uv run python scripts/construir_datos.py regresor salida/ --parte 1/2
+    uv run python scripts/construir_datos.py regresor salida/ --parte 2/2
+    uv run python scripts/construir_datos.py juntar salida/
 """
 
 from __future__ import annotations
@@ -29,6 +44,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import sys
 import warnings
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -393,19 +409,94 @@ def compare_one(code: str, out_dir: str, cache_dir: str, region: str = "") -> di
     return out
 
 
-def regressor_example(salida: Path, workers: int, top: int) -> int:
-    """Write ``demo/regresor.json``: FluNet positivity and the paired comparisons."""
-    import shutil
+Part = tuple[int, int]  # (K, N) of --parte K/N: the K-th of N parts, from 1
 
+
+def parse_part(text: str) -> Part:
+    m = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not m or not 1 <= int(m[1]) <= int(m[2]):
+        raise argparse.ArgumentTypeError("usa K/N, con K entre 1 y N (por ejemplo 2/4)")
+    return int(m[1]), int(m[2])
+
+
+def take_part(items: list, part: Part | None) -> list:
+    """The items of one part: every N-th, so the parts get alike loads whatever the order."""
+    return items if part is None else items[part[0] - 1 :: part[1]]
+
+
+def part_file(salida: Path, stem: str, part: Part) -> Path:
+    return salida / "demo" / f"{stem}.parte-{part[0]}-de-{part[1]}.json"
+
+
+def read_parts(salida: Path, stem: str) -> list[dict] | None:
+    """The parts of ``stem`` in order, or None if there is none. Fails if some is missing
+    or they come from different splits."""
+    found = {}
+    for path in (salida / "demo").glob(f"{stem}.parte-*-de-*.json"):
+        k, n = (int(x) for x in re.findall(r"\d+", path.name[len(stem) :]))
+        found[k, n] = path
+    if not found:
+        return None
+    sizes = {n for _, n in found}
+    if len(sizes) != 1 or {k for k, _ in found} != set(range(1, max(sizes) + 1)):
+        got = ", ".join(sorted(p.name for p in found.values()))
+        raise SystemExit(f"{stem}: faltan partes o son de divisiones distintas ({got})")
+    return [json.loads(found[k, n].read_text()) for k, n in sorted(found)]
+
+
+def drop_parts(salida: Path, stem: str) -> None:
+    for path in (salida / "demo").glob(f"{stem}.parte-*-de-*.json"):
+        path.unlink()
+
+
+def regressor_payload(salida: Path, results: list[dict]) -> dict:
+    """``demo/regresor.json``: FluNet positivity, its projection and the comparisons."""
     from urgencias_core.data.flunet import FLUNET_FILE, weekly_positivity
     from urgencias_core.models.exogenous import project_series
+
+    pos = weekly_positivity(pd.read_csv(salida / FLUNET_FILE, low_memory=False))
+    pos = pos.dropna(subset=["flu", "rsv"])
+    proj = {v: project_series(pos, v, 26) for v in ("flu", "rsv")}
+    tail = pos.tail(POSITIVITY_WEEKS_SHOWN)
+    return {
+        "base": REG_BASE,
+        "candidatos": list(REG_CANDIDATES),
+        "horizonte": REG_HORIZON,
+        "ventanas": REG_WINDOWS,
+        "paso": REG_STEP,
+        "flunet_hasta": str(pos["timestamp"].iloc[-1].date()),
+        "positividad": [
+            [str(t.date()), _round(100 * f), _round(100 * r)]
+            for t, f, r in zip(tail["timestamp"], tail["flu"], tail["rsv"], strict=True)
+        ],
+        "proyeccion": [
+            [str(t.date()), _round(100 * proj["flu"][t]), _round(100 * proj["rsv"][t])]
+            for t in proj["flu"].index
+        ],
+        "establecimientos": sorted(results, key=lambda r: -r["vol"]),
+    }
+
+
+def write_regressor(salida: Path, results: list[dict]) -> None:
+    (salida / "demo" / "regresor.json").write_text(
+        json.dumps(regressor_payload(salida, results), ensure_ascii=False, separators=(",", ":"))
+    )
+    print(f"regresor: {len(results)} establecimientos comparados")
+
+
+def regressor_example(salida: Path, workers: int, top: int, part: Part | None = None) -> int:
+    """Write ``demo/regresor.json``: FluNet positivity and the paired comparisons.
+
+    With ``part``, compare only that part of the establishments and leave the results in
+    a part file for ``juntar``.
+    """
+    import shutil
+
+    from urgencias_core.data.flunet import FLUNET_FILE
 
     if not (salida / FLUNET_FILE).exists():
         print("regresor: no FluNet copy this week; skipped")
         return 0
-    pos = weekly_positivity(pd.read_csv(salida / FLUNET_FILE, low_memory=False))
-    pos = pos.dropna(subset=["flu", "rsv"])
-    proj = {v: project_series(pos, v, 26) for v in ("flu", "rsv")}
     index = json.loads((salida / "demo" / "indice.json").read_text())["establecimientos"]
     ok = [e["c"] for e in index if e["ok"]]
     # busiest = highest median weekly attendance over the last year shown in each detail
@@ -413,7 +504,7 @@ def regressor_example(salida: Path, workers: int, top: int) -> int:
     for code in ok:
         hist = json.loads((salida / "demo" / f"{code}.json").read_text())["historia"][-52:]
         volume[code] = float(pd.Series([v for _, v in hist]).median())
-    codes = sorted(volume, key=volume.get, reverse=True)[:top]
+    codes = take_part(sorted(volume, key=volume.get, reverse=True)[:top], part)
     names = {e["c"]: e for e in index}
 
     local = _local_cache(salida)
@@ -439,42 +530,82 @@ def regressor_example(salida: Path, workers: int, top: int) -> int:
             results.append(r | {"n": e["n"], "r": e["r"], "t": e["t"], "vol": volume[code]})
             print(f"regresor {i}/{len(codes)}", flush=True)
     shutil.rmtree(local)
-    results.sort(key=lambda r: -r["vol"])
-    tail = pos.tail(POSITIVITY_WEEKS_SHOWN)
-    payload = {
-        "base": REG_BASE,
-        "candidatos": list(REG_CANDIDATES),
-        "horizonte": REG_HORIZON,
-        "ventanas": REG_WINDOWS,
-        "paso": REG_STEP,
-        "flunet_hasta": str(pos["timestamp"].iloc[-1].date()),
-        "positividad": [
-            [str(t.date()), _round(100 * f), _round(100 * r)]
-            for t, f, r in zip(tail["timestamp"], tail["flu"], tail["rsv"], strict=True)
-        ],
-        "proyeccion": [
-            [str(t.date()), _round(100 * proj["flu"][t]), _round(100 * proj["rsv"][t])]
-            for t in proj["flu"].index
-        ],
-        "establecimientos": results,
-    }
-    (salida / "demo" / "regresor.json").write_text(
+    if part is None:
+        write_regressor(salida, results)
+    else:
+        part_file(salida, "regresor", part).write_text(
+            json.dumps(results, ensure_ascii=False, separators=(",", ":"))
+        )
+        print(f"regresor, parte {part[0]} de {part[1]}: {len(results)} establecimientos")
+    return 0
+
+
+def write_index(salida: Path, index: list[dict]) -> None:
+    """``demo/indice.json``: the mirror's metadata and one entry per establishment."""
+    from urgencias_core import __version__
+    from urgencias_core.data.mirror import META_FILE
+
+    index = sorted(index, key=lambda e: (e.get("r") or "~", e.get("n") or ""))
+    meta = json.loads((salida / META_FILE).read_text())
+    meta |= {"version": __version__, "calculado": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d")}
+    payload = {"meta": meta, "horizonte": HORIZON, "establecimientos": index}
+    (salida / "demo" / "indice.json").write_text(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     )
-    print(f"regresor: {len(results)} establecimientos comparados")
+    ok = sum(e["ok"] for e in index)
+    print(f"demo: {ok} con pronóstico, {len(index) - ok} sin datos suficientes")
+
+
+def join_parts(salida: Path, only: list[str] | None = None) -> int:
+    """Merge what the parallel jobs left: the index parts, then the regressor parts.
+
+    The index needs every part and every establishment of the mirror exactly once (or
+    those of ``only``, when the demo was limited with ``--solo``). The
+    regressor example never blocks the publish: if a part is missing it is left out whole
+    (no ``regresor.json``, no week-by-week detail), as when the step fails unsplit.
+    """
+    import shutil
+
+    from urgencias_core.data.mirror import FACILITIES_FILE
+
+    parts = read_parts(salida, "indice")
+    if parts is not None:
+        index = [e for part in parts for e in part]
+        codes = sorted(e["c"] for e in index)
+        expected = sorted(only or pd.read_csv(salida / FACILITIES_FILE, dtype=str)["codigo"])
+        if codes != expected:
+            raise SystemExit(
+                f"indice: las partes traen {len(codes)} establecimientos y la copia "
+                f"{len(expected)}; no se escribe el índice"
+            )
+        write_index(salida, index)
+        drop_parts(salida, "indice")
+    elif not (salida / "demo" / "indice.json").exists():
+        raise SystemExit("indice: no hay partes ni demo/indice.json")
+    try:
+        parts = read_parts(salida, "regresor")
+    except SystemExit as exc:
+        print(f"{exc}; la demo queda sin el ejemplo de regresores")
+        drop_parts(salida, "regresor")
+        shutil.rmtree(salida / "demo" / "regresor", ignore_errors=True)
+        return 0
+    if parts is not None:
+        write_regressor(salida, [r for part in parts for r in part])
+        drop_parts(salida, "regresor")
     return 0
 
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     ap = argparse.ArgumentParser()
-    ap.add_argument("paso", choices=["espejo", "flunet", "demo", "regresor"])
+    ap.add_argument("paso", choices=["espejo", "flunet", "demo", "regresor", "juntar"])
     ap.add_argument("salida", type=Path)
     ap.add_argument("--cache", default="data/external/deis_cache")
     ap.add_argument("--desde", type=int, default=2021)
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--solo", nargs="*", help="limit the demo to these codes")
+    ap.add_argument("--solo", nargs="*", help="demo, juntar: limit the demo to these codes")
     ap.add_argument("--top", type=int, default=REG_TOP, help="regresor: establishments")
+    ap.add_argument("--parte", type=parse_part, metavar="K/N", help="demo, regresor: one part")
     args = ap.parse_args()
 
     if args.paso == "espejo":
@@ -495,17 +626,20 @@ def main() -> int:
         return 0
 
     if args.paso == "regresor":
-        return regressor_example(args.salida, args.workers, args.top)
+        return regressor_example(args.salida, args.workers, args.top, args.parte)
+
+    if args.paso == "juntar":
+        return join_parts(args.salida, args.solo)
 
     # demo: read the mirror just built in `salida` (no network), via a local cache dir
     import shutil
 
-    from urgencias_core.data.mirror import FACILITIES_FILE, META_FILE
+    from urgencias_core.data.mirror import FACILITIES_FILE
 
     (args.salida / "demo").mkdir(parents=True, exist_ok=True)
     local_cache = _local_cache(args.salida)
     fac = pd.read_csv(args.salida / FACILITIES_FILE, dtype=str)
-    codes = args.solo or fac["codigo"].tolist()
+    codes = take_part(args.solo or sorted(fac["codigo"]), args.parte)
     index = []
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         futs = {pool.submit(forecast_one, c, str(args.salida), str(local_cache)): c for c in codes}
@@ -520,18 +654,14 @@ def main() -> int:
                 )
             if i % 25 == 0 or i == len(codes):
                 print(f"{i}/{len(codes)}", flush=True)
-    index.sort(key=lambda e: (e.get("r") or "~", e.get("n") or ""))
-    from urgencias_core import __version__
-
-    meta = json.loads((args.salida / META_FILE).read_text())
-    meta |= {"version": __version__, "calculado": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d")}
-    payload = {"meta": meta, "horizonte": HORIZON, "establecimientos": index}
-    (args.salida / "demo" / "indice.json").write_text(
-        json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-    )
     shutil.rmtree(local_cache)
-    ok = sum(e["ok"] for e in index)
-    print(f"demo: {ok} con pronóstico, {len(index) - ok} sin datos suficientes")
+    if args.parte is None:
+        write_index(args.salida, index)
+    else:
+        part_file(args.salida, "indice", args.parte).write_text(
+            json.dumps(index, ensure_ascii=False, separators=(",", ":"))
+        )
+        print(f"demo, parte {args.parte[0]} de {args.parte[1]}: {len(index)} establecimientos")
     return 0
 
 
