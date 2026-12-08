@@ -293,7 +293,10 @@ frente al de la 0.7.0, que lo tenía solo en el armónico.
 | 39 hospitales, atenciones respiratorias | 26 semanas | −0,6 % (21 / 18) | +0,2 % (18 / 21) | −0,5 % (22 / 17) | −0,9 % (29 / 10) |
 
 - **Ensamble mejora cerca de un 4 % en todos los grupos, salvo en las atenciones
-  respiratorias**, donde el calendario ya ayudaba poco y no cambia nada. Es más de lo que
+  respiratorias**, donde el calendario ya ayudaba poco y no cambia nada. Tampoco cambia en
+  las series circulatorias, de accidentes del tránsito y respiratorias en menores de 15
+  años, y en la de 65 años y más queda apenas peor (hasta +0,9 %; ver
+  [Combinar o elegir](modelos.md#combinar-o-elegir)). Es más de lo que
   aportó poner el calendario en el miembro armónico (entre 0,9 % y 3,0 %).
 - **La cobertura no cambia.** Lo real queda bajo el P80 el 82,3 % de las semanas en los
   hospitales a 26 semanas (antes 81,0 %), el 82,8 % en SAPU y SUR (82,8 %), el 79,9 % en

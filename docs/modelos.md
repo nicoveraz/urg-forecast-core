@@ -131,6 +131,26 @@ modelos que se miden por defecto, también con los tres que llevan calendario.
   que mide toda la distribución, van a la par (entre +2,2 % y −3,0 %). Ensamble sigue
   ganando a elegir en WIS en las dos series y en todas las posiciones.
 
+**En las demás series Ensamble también rinde igual o más que elegir.** La misma medición
+en las otras cinco series de la copia semanal, en cuatro posiciones, con los hospitales
+que tienen al menos 10 atenciones semanales en cada una:
+
+| Serie | Hospitales | Ensamble frente a elegir, pérdida P80 | Hospitales mejor | WIS | Hospitales mejor | Frente al Ensamble de la 0.7.0, pérdida P80 | Hospitales mejor |
+|---|---|---|---|---|---|---|---|
+| Traumatismos y envenenamientos | 37 | −8,4 % a −10,3 % | 31 a 36 | −8,9 % a −11,9 % | 33 a 35 | −0,4 % a −2,3 % | 20 a 26 |
+| 65 años y más | 36 | −5,6 % a −7,6 % | 29 a 33 | −6,2 % a −8,6 % | 29 a 32 | +0,9 % a +0,2 % | 10 a 16 |
+| Respiratorias en menores de 15 años | 36 | −2,9 % a −6,1 % | 21 a 25 | −7,7 % a −11,9 % | 28 a 32 | +1,0 % a −1,2 % | 14 a 20 |
+| Circulatorias | 36 | 0,0 % a −2,9 % | 18 a 24 | −1,0 % a −3,8 % | 20 a 25 | +0,6 % a −0,2 % | 13 a 20 |
+| Accidentes del tránsito | 16 | −0,4 % a −1,8 % | 9 a 10 | 0,0 % a −3,0 % | 8 a 9 | +0,1 % a −0,3 % | 7 a 10 |
+
+- **Frente a elegir, Ensamble no pierde en ninguna serie.** La ventaja es grande en
+  traumatismos y en 65 años y más, y chica en circulatorias y en accidentes del tránsito,
+  que además solo 16 hospitales tienen en número suficiente.
+- **El calendario en los tres miembros ayuda donde pesan las vacaciones escolares**: el
+  total, los menores de 15 años y los traumatismos. En las demás series no cambia nada, y
+  en 65 años y más Ensamble queda apenas peor que el de la 0.7.0 (entre +0,2 % y +0,9 % de
+  pérdida P80, peor en 20 a 26 hospitales de 36).
+
 Por eso Ensamble sigue pronosticando por defecto en todas las series. Si lo que importa
 es solo el P80 de una serie de menores de 15 años o respiratoria, `-m ArmonicoCalendario`
 es una alternativa razonable, sabiendo que su P80 se queda corto más seguido.

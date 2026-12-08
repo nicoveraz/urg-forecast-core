@@ -14,11 +14,14 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   `scripts/construir_datos.py`). Falta decidir si se agregan otras a la copia (salud
   mental, causas respiratorias específicas como influenza o neumonía). Cada serie nueva es una línea en
   `MIRROR_SERIES` (`data/mirror.py`), por `IdCausa` y columnas de edad.
-- **Medir los modelos en las otras series.** Ensamble se eligió con el total de atenciones
-  y ya se confirmó en las atenciones respiratorias y en las de menores de 15 años (ver
-  [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta repetirlo en las demás series
-  (circulatorias, traumatismos, tránsito, 65 años y más) y en establecimientos pequeños,
-  donde las series por causa tienen pocas atenciones por semana.
+- **Medir los modelos en las series de establecimientos pequeños.** Ensamble se eligió
+  con el total de atenciones y ya se midió en las siete series por causa o edad de los
+  hospitales con más atenciones: rinde igual o más que elegir en todas (ver
+  [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta repetirlo en SAPU, SUR y
+  hospitales pequeños, donde las series por causa tienen pocas atenciones por semana, y
+  decidir si en las series sin efecto de las vacaciones escolares (65 años y más,
+  circulatorias) conviene un Ensamble sin calendario en AutoARIMA y MSTL: hoy queda hasta
+  un 0,9 % peor en 65 años y más.
 - **Historia anterior a la pandemia.** La copia semanal parte en 2021 y 2020–2021 se
   excluyen, así que los modelos entrenan con unos cuatro años y medio. Más temporadas darían
   backtests más confiables y un año típico más estable. Los archivos DEIS 2017–2019 vienen
