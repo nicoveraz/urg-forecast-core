@@ -106,11 +106,12 @@ Revisadas el 6 y 7 de diciembre de 2026. Ninguna está integrada en el paquete.
 
 ## Operación y mantenimiento
 
-- **El flujo semanal de datos tarda cerca de 30 minutos.** Casi todo es ajustar modelos:
+- **El flujo semanal de datos tarda cerca de 35 minutos.** Casi todo es ajustar modelos:
   los pronósticos de la demo para unos 600 establecimientos (el total y dos series de
   cada uno) y la comparación de regresores en los 40 con más atenciones. Desde diciembre de
-  2026 cada una se reparte entre varios trabajos en paralelo (`--parte K/N` en `scripts/construir_datos.py`) y un trabajo final
-  junta las partes y publica; en un solo trabajo tardaba 93 minutos. Cada modelo que se
+  2026 cada una se reparte entre varios trabajos en paralelo (`--parte K/N` en
+  `scripts/construir_datos.py`) y un trabajo final junta las partes y publica; en un solo
+  trabajo, y solo con el total, tardaba 93 minutos. Cada modelo que se
   suma a la demo lo alarga: si vuelve a acercarse a la hora, basta agregar partes a las
   matrices de `datos.yml`. Guardar resultados de una semana a otra no sirve, porque todos
   los establecimientos reciben una semana nueva y las ventanas del backtest se corren con
