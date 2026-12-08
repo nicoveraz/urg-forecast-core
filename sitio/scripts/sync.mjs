@@ -54,7 +54,8 @@ function fixLinks(md, page) {
   md = md.replace(new RegExp(BLOB.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "([\\w-]+)\\.md", "g"),
     (_, slug) => `${BASE}/${slug}/`);
   md = md.split("](img/").join(`](${BASE}/img/`);
-  md = md.replace(/\]\(([\w-]+)\.md(#[\w-]+)?\)/g, (_, slug, hash = "") => `](${BASE}/${slug}/${hash})`);
+  // anchors keep their accents ("#armónicocalendario"), which \w does not match
+  md = md.replace(/\]\(([\w-]+)\.md(#[\p{L}\p{N}_-]+)?\)/gu, (_, slug, hash = "") => `](${BASE}/${slug}/${hash})`);
   md = md.replace(/\]\(#([\w-]+)\)/g, (m, anchor) => {
     const target = ANCHORS[anchor];
     if (!target || target.split("/")[0] === page) return m;

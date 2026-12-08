@@ -5,8 +5,10 @@ Armónico on 4-week windows, in the 40 busiest hospitals and for the total of at
 Before they can join the default models, this script measures what was missing:
 
 - the default horizon, 26 weeks (``--horizonte``, with windows ``--paso`` weeks apart);
-- as members of ``Ensamble``: the median of AutoARIMA, Armónico and MSTL against the same
-  median with ``ArmónicoFeriados`` or ``ArmónicoCalendario`` in the Armónico's place;
+- as members of ``Ensamble``: the median of AutoARIMA, Armónico and MSTL (the default
+  ensemble until 0.6.1) against the same median with ``ArmónicoFeriados`` or
+  ``ArmónicoCalendario`` in the Armónico's place (``EnsambleCalendario``, the default
+  ensemble since then);
 - small establishments (``--tipos SAPU SUR --muestra 60``: a seeded random sample of the
   establishments of those types with a full history);
 - the series by cause or age of the weekly mirror (``--serie``).
@@ -45,6 +47,7 @@ from ventanas_backtest import sign_p
 
 WINDOWS = 40
 MIN_MEDIAN_WEEKLY = 10  # as the demo: skip series with almost no activity
+MEMBERS = ("AutoARIMA", "Armónico", "MSTL")  # the ensemble without calendar
 SEGMENTS = {"1-4": (0, 4), "5-13": (4, 13), "14+": (13, None)}
 PAIRS = (  # (base, candidate)
     ("Armónico", "ArmónicoFeriados"),
@@ -68,7 +71,7 @@ def one(args: tuple[str, str, str, str, int, int]) -> pd.DataFrame:
     from urgencias_core.eval.metrics import WIS_QUANTILES, quantile_loss, score
     from urgencias_core.features.calendar import school_region
     from urgencias_core.models.ensemble import MedianEnsemble
-    from urgencias_core.models.registry import ENSEMBLE_MEMBERS, available_models
+    from urgencias_core.models.registry import available_models
 
     df = mirror_rows({code}, cache_dir=cache, base_url="", max_age_hours=1e9, serie=serie)
     df = df[(df["year"] >= 2022) & ~df["year"].isin(COVID_EXCLUDE_YEARS)]
@@ -81,7 +84,7 @@ def one(args: tuple[str, str, str, str, int, int]) -> pd.DataFrame:
     for suffix, harmonic in (("", "Armónico"), ("Feriados", "ArmónicoFeriados")) + (
         ("Calendario", "ArmónicoCalendario"),
     ):
-        members = [harmonic if m == "Armónico" else m for m in ENSEMBLE_MEMBERS]
+        members = [harmonic if m == "Armónico" else m for m in MEMBERS]
         # the same factories, so the backtest combines their predictions without refitting
         models[f"Ensamble{suffix}"] = partial(MedianEnsemble, {m: models[m] for m in members})
     run = backtest(weekly, models, length, WINDOWS, step, quantiles=WIS_QUANTILES)

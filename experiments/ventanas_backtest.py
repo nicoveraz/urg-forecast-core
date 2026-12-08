@@ -31,6 +31,8 @@ import pandas as pd
 
 LENGTH, STEP = 24, 8  # selection windows of a test window i are i+3, i+4, ... (24 / 8 = 3)
 KS = (3, 6, 9)
+# The default models when the study was made; later Ensamble and ArmónicoCalendario joined.
+STUDY_MODELS = ("SeasonalNaive", "AutoARIMA", "Armónico", "MSTL")
 
 
 def _weekly(code: str, cache: str, serie: str = "total") -> pd.DataFrame:
@@ -53,10 +55,11 @@ def one(args: tuple[str, str]) -> tuple[pd.DataFrame, pd.DataFrame]:
     from urgencias_core.eval.backtest import backtest
     from urgencias_core.eval.calibration import apply_calibration, calibration_factors
     from urgencias_core.eval.metrics import WIS_QUANTILES, score
-    from urgencias_core.models.registry import default_models
+    from urgencias_core.models.registry import available_models
 
     weekly = _weekly(code, cache)
-    run = backtest(weekly, default_models(), LENGTH, 40, STEP, quantiles=WIS_QUANTILES)
+    models = {m: f for m, f in available_models().items() if m in STUDY_MODELS}
+    run = backtest(weekly, models, LENGTH, 40, STEP, quantiles=WIS_QUANTILES)
     s = run.scores()
     wins = run.windows  # most recent first, STEP weeks apart
     if s.empty or len(wins) < LENGTH // STEP + max(KS) + 1:  # no history for one test

@@ -1,8 +1,9 @@
 # Modelos
 
 `urg-forecast` trae once modelos. Por defecto pronostica **Ensamble**, la mediana de
-AutoARIMA, Armónico y MSTL, y mide en el mismo backtest, como referencia, SeasonalNaive,
-AutoARIMA, Armónico y MSTL. Los otros seis están para experimentar y se activan con `-m`.
+AutoARIMA, ArmónicoCalendario y MSTL, y mide en el mismo backtest, como referencia,
+SeasonalNaive, AutoARIMA, Armónico, ArmónicoCalendario y MSTL. Los otros cinco están para
+experimentar y se activan con `-m`.
 Todos son aproximaciones iniciales: ninguno está ajustado a un establecimiento en
 particular.
 
@@ -98,6 +99,14 @@ serie en que convenga otro modelo por defecto.
 
 Por eso Ensamble pronostica por defecto. Elegir sigue disponible con `--criterio` (o
 `select_by` en `run_forecast`), por ejemplo si tu criterio es otro que la pérdida P80.
+
+Todo lo anterior se midió con el Ensamble de entonces, la mediana de AutoARIMA, el
+Armónico solo y MSTL. Desde diciembre de 2026 el miembro armónico es `ArmónicoCalendario`,
+que suma los feriados y las vacaciones escolares: frente al Ensamble anterior, la pérdida
+P80 baja entre un 0,9 % y un 3,0 % según el grupo de establecimientos y la serie, con la
+misma cobertura (ver [ArmónicoCalendario](#armónicocalendario) y
+[Regresores](regresores.md#a-26-semanas-en-ensamble-en-sapu-y-sur-y-por-serie)). La
+comparación con elegir no se repitió con el Ensamble nuevo.
 
 ### Calibrar los intervalos
 
@@ -249,8 +258,8 @@ urg-forecast pronosticar 24-105 --ventanas 6
 
 ### Ensamble
 
-Ajusta AutoARIMA, Armónico y MSTL y toma la mediana de sus pronósticos, cuantil
-por cuantil. Es el que pronostica por defecto. Código en
+Ajusta AutoARIMA, ArmónicoCalendario y MSTL y toma la mediana de sus pronósticos,
+cuantil por cuantil. Es el que pronostica por defecto. Código en
 `src/urgencias_core/models/ensemble.py`.
 
 - **Para qué sirve:** combinar modelos razonables reduce el error promedio, porque la
@@ -259,6 +268,8 @@ por cuantil. Es el que pronostica por defecto. Código en
   [Combinar o elegir](#combinar-o-elegir)).
 - **Costo:** el de los tres modelos juntos (unos pocos segundos). En el backtest no se
   ajustan de nuevo: se combinan los pronósticos que ya hicieron.
+- **Región:** a través de `ArmónicoCalendario`, usa el calendario escolar de la región
+  del establecimiento (ver [ArmónicoCalendario](#armónicocalendario)).
 - **Para experimentar:** `MedianEnsemble` acepta cualquier conjunto de modelos. Pásalo
   como `partial(MedianEnsemble, miembros)`: si los miembros están en el mismo backtest,
   se combinan sus pronósticos en vez de ajustarlos dos veces.
@@ -300,6 +311,33 @@ y los intervalos. Código en `src/urgencias_core/models/harmonic.py`.
 - **Para experimentar:** `HarmonicRegression(k=6)` usa más términos y permite
   formas estacionales más finas; `trend=False` quita la tendencia.
 
+Ya no es miembro de Ensamble, pero se sigue midiendo por defecto: es la base con que se
+compara cada regresor y muestra cuánto aporta el calendario en tu establecimiento.
+
+### ArmónicoCalendario
+
+El Armónico más tres variables del **calendario chileno** por semana DEIS (regresor
+`calendar()`): cuántos feriados caen en día hábil, cuántos interferiados, y la fracción de
+la semana en vacaciones escolares, con las fechas oficiales de la región del
+establecimiento. El calendario se conoce de antemano, así que sirve también para las
+semanas que se pronostican. Es el miembro armónico de Ensamble.
+
+- **Para qué sirve:** baja la pérdida P80 del Armónico cerca de un 10 % a 4 semanas y un
+  7 % a 26 en los 40 hospitales con más atenciones, sin empeorar en ninguno, y más en las
+  atenciones de menores de 15 años (−13,9 %). Dentro de Ensamble la mejora es menor:
+  −1,6 % en los hospitales, −0,9 % en SAPU y SUR y −3,0 % en menores de 15 años, a 26
+  semanas. Detalle y método en [Regresores](regresores.md).
+- **La región:** `urg-forecast` la toma de la lista de establecimientos de la copia
+  semanal. En Python se pasa con `run_forecast(..., region="Los Lagos")` o
+  `default_models(region=...)`, escrita de cualquier forma usual. Si no se conoce (sin
+  conexión, o una serie propia sin región), se usa el calendario que comparte la mayoría
+  de las regiones, que es el de la Región Metropolitana; la CLI lo avisa.
+- **Limitación:** la tabla de fechas oficiales cubre de 2022 a 2027 y se agrega un año
+  cada diciembre. Para las fechas fuera de la tabla se usan ventanas aproximadas (receso
+  de invierno del 12 al 26 de julio, verano del 20 de diciembre al 28 de febrero), con
+  las que las vacaciones no aportaban nada. El paquete avisa cuando la tabla quedó atrás:
+  la solución es actualizarlo. En las atenciones respiratorias ayuda poco.
+
 ### MSTL
 
 Separa la serie en estacionalidad anual y tendencia, pronostica la tendencia con
@@ -330,14 +368,11 @@ tendencia suavizada.
   estacionalidad. Si Theta le gana a los demás en tu establecimiento, la serie
   probablemente tiene poco ciclo anual.
 
-### ArmónicoFeriados y ArmónicoCalendario
+### ArmónicoFeriados
 
-El Armónico más variables del **calendario chileno** por semana DEIS, que se conocen de
-antemano y sirven también para las semanas que se pronostican (regresor `calendar()`):
-
-- `ArmónicoFeriados`: cuántos feriados caen en día hábil esa semana.
-- `ArmónicoCalendario`: además, los interferiados y la fracción de la semana en vacaciones
-  escolares, con las fechas oficiales de la región del establecimiento.
+El Armónico con una sola variable del calendario (regresor `calendar()`): cuántos feriados
+caen en día hábil esa semana. Es `ArmónicoCalendario`, uno de los modelos por defecto,
+sin los interferiados ni las vacaciones escolares, y sirve para ver qué aporta cada parte.
 
 **Los feriados sí mejoran el pronóstico:** en 39 de los 40 hospitales con más atenciones
 baja la pérdida P80 (−2,9 % en la mediana), y en 19 la mejora es consistente por sí sola
@@ -348,8 +383,8 @@ en ningún hospital. Los hospitales donde la mejora es consistente por sí sola 
 22 de 40 según dónde caigan las ventanas del backtest. Con fechas aproximadas no agregaba
 nada. La mejora se mantiene a 26 semanas (−7,3 %) y es mayor en las atenciones de menores
 de 15 años (−13,9 %). Con `ArmónicoCalendario` en el lugar del Armónico, Ensamble mejora
-un 1,6 % en los hospitales y un 0,9 % en SAPU y SUR; todavía no es el modelo por defecto.
-Detalle y método en [Regresores](regresores.md).
+un 1,6 % en los hospitales y un 0,9 % en SAPU y SUR; por eso es su miembro armónico desde
+diciembre de 2026. Detalle y método en [Regresores](regresores.md).
 
 ### ArmónicoFluNet y ArmónicoFluNetProy
 
@@ -385,8 +420,7 @@ El paso a paso, con un modelo completo y cómo leer el resultado, está en
 - Modelar por separado las causas respiratorias o la urgencia pediátrica: `--serie` (o
   `load_deis(..., serie=...)`) las entrega desde la copia semanal. Los modelos por defecto
   se eligieron con el total; falta medirlos en esas series.
-- Sumar los feriados a los modelos por defecto, después de evaluarlos a 26 semanas y en
-  establecimientos pequeños.
+- Dar el calendario también a AutoARIMA y MSTL, los otros dos miembros de Ensamble.
 - Una calibración que también angoste los intervalos, por horizonte o conformal, y que
   rinda mejor que no calibrar.
 

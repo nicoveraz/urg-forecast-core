@@ -102,10 +102,11 @@ ejemplos:
   urg-forecast pronosticar 24-105 --calibrar       # ensancha los intervalos
   urg-forecast pronosticar 24-105 --serie pediatricas   # solo menores de 15 años
 
-Pronostica con Ensamble, la mediana de AutoARIMA, Armónico y MSTL, y muestra el
-backtest de cada modelo como referencia: en 40 hospitales, usar siempre Ensamble
-rindió mejor que elegir un modelo por establecimiento (docs/modelos.md). Con
---criterio, o con -m sin Ensamble, se usa el de mejor backtest.
+Pronostica con Ensamble, la mediana de AutoARIMA, ArmónicoCalendario y MSTL, y
+muestra el backtest de cada modelo como referencia: en 40 hospitales, usar siempre
+Ensamble rindió mejor que elegir un modelo por establecimiento (docs/modelos.md).
+ArmónicoCalendario usa los feriados y el calendario escolar de la región del
+establecimiento. Con --criterio, o con -m sin Ensamble, se usa el de mejor backtest.
 
 Horizonte: semanas (12 o 12s) o meses (6m). El backtest usa tres ventanas
 (--ventanas) tan largas como el horizonte (máximo 26 semanas), cada 8 semanas
@@ -319,8 +320,8 @@ def build_parser() -> argparse.ArgumentParser:
             metavar="NOMBRE",
             help="modelo a comparar en el backtest (repetible): uno de 'urg-forecast modelos' "
             "o 'modulo:Clase' para uno propio. Por defecto: Ensamble, que pronostica, y "
-            "SeasonalNaive, AutoARIMA, Armonico y MSTL como referencia. Sin Ensamble entre "
-            "ellos, pronostica el de menor pérdida P80",
+            "SeasonalNaive, AutoARIMA, Armonico, ArmonicoCalendario y MSTL como referencia. "
+            "Sin Ensamble entre ellos, pronostica el de menor pérdida P80",
         )
         p.add_argument(
             "--calibrar",
@@ -437,7 +438,7 @@ def build_parser() -> argparse.ArgumentParser:
             description=(
                 "Descarga los datos DEIS de los establecimientos indicados, mide varios\n"
                 "modelos en un backtest y pronostica con Ensamble (la mediana de AutoARIMA,\n"
-                "Armónico y MSTL). --criterio elige el modelo con el backtest."
+                "ArmónicoCalendario y MSTL). --criterio elige el modelo con el backtest."
             ),
             epilog=FORECAST_EPILOG,
         )

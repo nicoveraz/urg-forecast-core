@@ -758,9 +758,11 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
       .map(([q, f]) => `P${q.slice(1)} ×${f.toFixed(1).replace(".", ",")}`);
     const nuevo = d.criterio !== undefined;
     const cobertura = `El valor real quedó bajo su P80 en ${c} de ${n} semanas (${Math.round((100 * c) / n)}\u00a0%; lo esperable es cerca de 80\u00a0%). `;
+    // forecasts published before the calendar joined the ensemble have no such row
+    const armonico = d.backtest.some((m) => m.modelo === "ArmónicoCalendario") ? "ArmónicoCalendario" : "Armónico";
     $("bt-texto").textContent = nuevo
       ? `${d.ventanas} ventanas de ${d.semanas_backtest} semanas. Se usa ${d.mejor} (✓), la mediana de AutoARIMA, ` +
-        "Armónico y MSTL: en 40 hospitales rindió mejor que elegir el modelo con menor pérdida en el backtest. " +
+        `${armonico} y MSTL: en 40 hospitales rindió mejor que elegir el modelo con menor pérdida en el backtest. ` +
         "Los demás se muestran como referencia. " + cobertura +
         "Las bandas son las del modelo, sin calibrar: calibrarlas empeoró la pérdida P80 en la mayoría de esos hospitales." +
         (c / n < CORTO
