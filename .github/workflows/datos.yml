@@ -20,7 +20,9 @@ concurrency:
 jobs:
   construir:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # 93 minutes in December 2026 (demo forecasts 52, regressor example 34). The demo
+    # step grows with every model added to the demo; see docs/roadmap.md, Operación.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7

@@ -24,6 +24,9 @@ API puede cambiar entre versiones menores).
   22 (con los feriados, de 6 a 21). `docs/regresores.md` lo explica y la hoja de ruta
   suma el pendiente. `experiments/calendario_escolar.py` acepta `--quitar` y
   `--variantes` para reproducirlo.
+- **El flujo semanal de datos tiene 180 minutos en vez de 120.** La corrida del 7 de
+  diciembre de 2026 tardó 93: sumar las vacaciones escolares a la demo agregó un modelo a
+  los dos pasos más largos. Si el flujo pasa el límite, esa semana no se publica la copia.
 - **El flujo semanal de datos publicó la copia mientras el certificado del DEIS estuvo
   vencido.** `repositoriodeis.minsal.cl` entregó un certificado TLS vencido entre el 5 y el
   7 de diciembre de 2026. Ese día el flujo `datos` usó un paso temporal que aceptaba ese
