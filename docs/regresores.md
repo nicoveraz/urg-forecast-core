@@ -379,9 +379,11 @@ que no se pudieron confirmar.
 - **El receso se conoce de antemano casi siempre.** Los calendarios de 2024 a 2027 se
   fijaron en noviembre o diciembre del año anterior, y el backtest solo usa esos años. En
   2022 el receso se adelantó con dos semanas de aviso; un cambio así no se puede anticipar.
-- **El calendario en AutoARIMA y MSTL se midió en una sola posición de las ventanas**, y
-  la medición con fechas conocidas a la fecha del pronóstico se hizo solo con el miembro
-  armónico.
+- **El calendario en AutoARIMA y MSTL se midió aquí en una sola posición de las
+  ventanas.** La comparación de [Combinar o elegir](modelos.md#combinar-o-elegir), con
+  ventanas de 24 semanas en las ocho posiciones, lo confirma: Ensamble baja entre un 1,1 %
+  y un 3,6 % frente al de la 0.7.0 en todas. La medición con fechas conocidas a la fecha
+  del pronóstico se hizo solo con el miembro armónico.
 - **Antofagasta fija el receso por establecimiento**: la tabla usa las fechas de la mayoría
   (2025 y 2026) y la ventana aproximada donde no se pudo confirmar (2024).
 

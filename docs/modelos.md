@@ -101,12 +101,39 @@ Por eso Ensamble pronostica por defecto. Elegir sigue disponible con `--criterio
 `select_by` en `run_forecast`), por ejemplo si tu criterio es otro que la pérdida P80.
 
 Todo lo anterior se midió con el Ensamble de entonces, la mediana de AutoARIMA, el
-Armónico solo y MSTL. Desde diciembre de 2026 el miembro armónico es `ArmónicoCalendario`,
-que suma los feriados y las vacaciones escolares: frente al Ensamble anterior, la pérdida
-P80 baja entre un 0,9 % y un 3,0 % según el grupo de establecimientos y la serie, con la
-misma cobertura (ver [ArmónicoCalendario](#armónicocalendario) y
-[Regresores](regresores.md#a-26-semanas-en-ensamble-en-sapu-y-sur-y-por-serie)). La
-comparación con elegir no se repitió con el Ensamble nuevo.
+Armónico y MSTL sin calendario.
+
+**Con el calendario en sus tres miembros, la ventaja sobre elegir es mayor.** Desde
+diciembre de 2026 Ensamble es la mediana de `AutoARIMACalendario`, `ArmónicoCalendario` y
+`MSTLCalendario` (ver [Regresores](regresores.md#el-calendario-en-autoarima-y-mstl)). La
+medición se repitió con él (`--calendario`, copia al 6 de diciembre, las ocho posiciones
+para el total y cuatro para las series). Elegir puede quedarse con cualquiera de los siete
+modelos que se miden por defecto, también con los tres que llevan calendario.
+
+| Serie | Ensamble frente a elegir, pérdida P80 | Hospitales mejor | WIS | Hospitales mejor | Frente al Ensamble sin calendario, pérdida P80 | Frente a `ArmónicoCalendario` solo, pérdida P80 |
+|---|---|---|---|---|---|---|
+| Total (39 hospitales) | −3,3 % a −9,5 % | 23 a 30 | −8,6 % a −14,1 % | 34 | −3,3 % a −5,7 % | −1,4 % a −4,3 % |
+| Menores de 15 años (36) | −0,7 % a −9,9 % | 19 a 29 | −5,3 % a −8,9 % | 28 a 32 | −5,0 % a −7,8 % | +5,0 % a −1,1 % |
+| Atenciones respiratorias (39) | +0,5 % a −3,7 % | 16 a 24 | −6,7 % a −10,5 % | 29 a 33 | −0,1 % a −1,1 % | +4,8 % a +3,0 % |
+
+- **En el total, Ensamble gana en las ocho posiciones**, a elegir y a cada uno de los
+  siete modelos. El mejor por separado es `ArmónicoCalendario`, y Ensamble lo supera en
+  22 a 27 hospitales de 39. Frente al Ensamble de la 0.7.0, con el calendario solo en el
+  armónico, la pérdida P80 baja entre un 1,1 % y un 3,6 %.
+- **Elegir mejoró, porque ahora tiene mejores modelos entre los que elegir, y aun así
+  rinde menos.** Se queda con `ArmónicoCalendario` en un tercio de los casos y con
+  SeasonalNaive en el 13 a 15 %. Lo real queda bajo su P80 el 80 a 81 % de las semanas;
+  bajo el de Ensamble, el 83 a 85 %.
+- **En menores de 15 años y en las atenciones respiratorias, `ArmónicoCalendario` solo
+  rinde tanto o más que Ensamble en pérdida P80**, pero con bandas más estrechas de lo que
+  prometen: lo real queda bajo su P80 el 75 a 76 % de las semanas en menores de 15 años
+  (Ensamble, 81 a 82 %) y el 80 a 81 % en las respiratorias (Ensamble, 84 a 85 %). En WIS,
+  que mide toda la distribución, van a la par (entre +2,2 % y −3,0 %). Ensamble sigue
+  ganando a elegir en WIS en las dos series y en todas las posiciones.
+
+Por eso Ensamble sigue pronosticando por defecto en todas las series. Si lo que importa
+es solo el P80 de una serie de menores de 15 años o respiratoria, `-m ArmonicoCalendario`
+es una alternativa razonable, sabiendo que su P80 se queda corto más seguido.
 
 ### Calibrar los intervalos
 

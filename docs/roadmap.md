@@ -66,9 +66,8 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   [Regresores](regresores.md#el-calendario-en-autoarima-y-mstl)). Ensamble bajó la pérdida
   P80 cerca de un 4 % más. Queda por probar: estimar el efecto dentro del ARIMA
   (regresores en el propio modelo) en vez de restarlo antes, porque `AutoARIMACalendario`
-  empeora en uno de cada tres hospitales aunque mejore en la mediana; repetir la medición
-  en otras posiciones de las ventanas; y medir con las fechas conocidas a la fecha del
-  pronóstico, que solo se hizo para el miembro armónico.
+  empeora en uno de cada tres hospitales aunque mejore en la mediana; y medir con las
+  fechas conocidas a la fecha del pronóstico, que solo se hizo para el miembro armónico.
 - **Granularidad diaria.** Todo es semanal. Pasar a diario exige revisar el rezago con que
   el DEIS completa cada día.
 
