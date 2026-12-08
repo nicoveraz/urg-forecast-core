@@ -98,6 +98,10 @@ Revisadas el 6 y 7 de diciembre de 2026. Ninguna está integrada en el paquete.
 
 ## Operación y mantenimiento
 
-- **Demo.** La comparación de regresores cubre los 40 establecimientos con más atenciones
-  (unos 30 minutos por semana en la CI). Si se amplía, conviene guardar los resultados y
-  recalcular solo los establecimientos con datos nuevos.
+- **El flujo semanal de datos tarda cerca de 90 minutos** (límite: 180). Casi todo es
+  ajustar modelos: los pronósticos de la demo para unos 600 establecimientos (50 minutos) y
+  la comparación de regresores en los 40 con más atenciones (35). Cada modelo que se suma a
+  la demo lo alarga. Guardar resultados de una semana a otra no sirve, porque todos los
+  establecimientos reciben una semana nueva y las ventanas del backtest se corren con ella.
+  Lo que sí lo acorta es repartir los establecimientos entre varios trabajos en paralelo
+  (una matriz en `datos.yml`, con un paso final que junta el índice y publica).

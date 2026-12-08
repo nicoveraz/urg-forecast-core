@@ -314,6 +314,9 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
 </StarlightPage>
 
 <style is:global>
+  /* The calendar regressor's colour: Starlight's five hues are taken (orange is the RSV line). */
+  #demo { --demo-teal: hsl(175, 70%, 48%); }
+  :root[data-theme="light"] #demo { --demo-teal: hsl(175, 85%, 30%); }
 
   #demo .controles {
     display: grid;
@@ -1044,7 +1047,7 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
 
   const REG_COLOR: Record<string, string> = {
     ArmónicoFeriados: "var(--sl-color-green)",
-    ArmónicoCalendario: "var(--sl-color-orange)",
+    ArmónicoCalendario: "var(--demo-teal)",
     ArmónicoFluNet: "var(--sl-color-blue)",
     ArmónicoFluNetProy: "var(--sl-color-purple)",
   };
@@ -1153,7 +1156,9 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
       note.className = "nota";
       note.textContent =
         "Toca una tarjeta para ver ese regresor. p es la probabilidad de un resultado tan desigual solo por azar " +
-        "(prueba de signos): bajo 0,05 el veredicto es «mejora» o «empeora»; si no, «sin diferencia clara».";
+        "(prueba de signos): bajo 0,05 el veredicto es «mejora» o «empeora»; si no, «sin diferencia clara». " +
+        `Con ${reg.ventanas} ventanas el veredicto de un solo establecimiento es una señal débil: un regresor que gana ` +
+        "dos de cada tres queda justo en el umbral, y una ventana más o menos cambia la etiqueta de una semana a otra.";
       box.append(note);
       const cmd = document.createElement("div");
       cmd.className = "comando";
@@ -1171,7 +1176,8 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     $("reg-red").textContent =
       `En los ${reg.establecimientos.length} establecimientos con más atenciones. ${tally.join("; ")}. ` +
       `Con tantos establecimientos, cerca de uno de cada veinte sale "mejora" o "empeora" solo por azar: ` +
-      `un regresor útil debería mejorar en muchos, no en unos pocos.`;
+      `un regresor útil debería mejorar en muchos, no en unos pocos. Estos conteos cambian de una semana a otra, ` +
+      `porque las ventanas se corren con cada semana nueva; el tamaño de la mejora, mucho menos.`;
   }
 
   // --- Why a narrower band can be worse: the regressor backtest, week by week ---

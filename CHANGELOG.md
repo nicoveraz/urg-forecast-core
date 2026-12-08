@@ -17,6 +17,9 @@ API puede cambiar entre versiones menores).
 
 ### Cambiado
 
+- **La demo avisa que el veredicto de un establecimiento es una señal débil**: con 36
+  ventanas, una más o una menos cambia la etiqueta de una semana a otra. El botón de
+  feriados y vacaciones ya no usa el color de la línea del VRS.
 - **El veredicto por hospital del calendario escolar depende de dónde caen las ventanas.**
   La medición de la 0.6.0 (mejora en 23 de 40 hospitales) se repitió en las cuatro
   posiciones posibles de las ventanas: la pérdida P80 baja entre un 9,4 % y un 11,6 % en
