@@ -44,8 +44,14 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   de Puerto Montt, a noviembre de 2026, cubrió el 38 % de las semanas del backtest).
   `eval/calibration.py` ensancha las bandas con un solo factor para todo el horizonte, pero
   en 40 hospitales empeoró la pérdida P80 en la mayoría, así que quedó desactivado por
-  defecto (ver [Calibrar los intervalos](modelos.md#calibrar-los-intervalos)). Falta una calibración que también
-  angoste, por horizonte o conformal, y que rinda mejor que no calibrar.
+  defecto (ver [Calibrar los intervalos](modelos.md#calibrar-los-intervalos)). En
+  diciembre de 2026 se probó dejar que también angoste, un factor por tramo del horizonte,
+  más ventanas y mover el cuantil entero: con las ventanas de un solo establecimiento
+  ninguna rinde más que no calibrar. Solo ayudó, poco, un factor común a todos los
+  establecimientos (−2 % de pérdida P80 en hospitales). Queda por probar ese factor
+  calculado cada semana en el flujo de datos y publicado con la copia, y una calibración
+  que reaccione al cambio de nivel reciente (los errores de las últimas semanas, no de
+  ventanas de hace meses).
 - **Juntar la evidencia de varios establecimientos.** El veredicto de un establecimiento
   sale de 36 ventanas y es una señal débil: `compare_models` ya muestra el tamaño del
   cambio con su intervalo y puede combinar las posiciones de las ventanas (`positions`),

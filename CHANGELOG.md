@@ -17,8 +17,7 @@ los pronósticos de todos los establecimientos cambian.
   conocía los feriados y las vacaciones escolares de la región. La pérdida P80 de Ensamble
   baja cerca de un 4 % más en hospitales (mejor en 31 de 39 a 26 semanas y en 37 de 40 a
   4), en SAPU y SUR (44 de 56) y en menores de 15 años (28 de 36), con la misma cobertura;
-  en las atenciones respiratorias no cambia (ver
-  [Regresores](docs/regresores.md#el-calendario-en-autoarima-y-mstl)). En tres
+  en las atenciones respiratorias no cambia (`docs/regresores.md`). En tres
   establecimientos de prueba el valor central de una semana cambió entre −8 % y +3 %, y el
   total de 26 semanas entre −0,3 % y −2,2 %. AutoARIMA y MSTL sin calendario se siguen
   midiendo en el backtest, que ahora muestra ocho modelos, y `ENSEMBLE_MEMBERS` y
@@ -26,8 +25,7 @@ los pronósticos de todos los establecimientos cambian.
 - **Los años posteriores a la tabla de fechas escolares repiten las del último año**, en
   las mismas semanas, en vez de usar ventanas fijas (receso del 12 al 26 de julio). Con la
   tabla atrasada un año, `ArmónicoCalendario` conserva así cerca de dos tercios de su
-  mejora; con las ventanas fijas la perdía casi toda (ver
-  [Regresores](docs/regresores.md#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)).
+  mejora; con las ventanas fijas la perdía casi toda (`docs/regresores.md`).
   Hoy no cambia ningún pronóstico, porque la tabla llega a 2027.
 
 ### Agregado

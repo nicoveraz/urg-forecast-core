@@ -148,8 +148,39 @@ Calibrar solo ayudó en las ventanas en que el modelo se quedó muy corto (lo re
 P80 en más de la mitad de las semanas, típicamente porque la demanda cambió de nivel): ahí
 bajó la pérdida un 9 %. Pero eso no se sabe de antemano. Por eso quedó desactivado por
 defecto: `--calibrar` (o `calibrate=True`) lo activa, y el resumen lo sugiere cuando el P80
-quedó bajo lo real en mucho más de 1 de cada 5 semanas del backtest. La
-[hoja de ruta](roadmap.md) propone una calibración que también angoste.
+quedó bajo lo real en mucho más de 1 de cada 5 semanas del backtest.
+
+**Una calibración que también angoste tampoco rinde, si se estima por establecimiento.**
+En diciembre de 2026 se probaron otras formas de usar los mismos errores, sobre los
+pronósticos del Ensamble actual (`experiments/calibracion.py`): 39 hospitales en cuatro
+posiciones de las ventanas y 56 SAPU y SUR en dos. Los factores salen siempre de ventanas
+que terminaron antes de la que se evalúa. Cada celda compara con no calibrar.
+
+| Calibración | Hospitales: pérdida P80 | Mejor / peor | Cobertura P80 | SAPU y SUR: pérdida P80 | Mejor / peor | Cobertura P80 |
+|---|---|---|---|---|---|---|
+| Ninguna (por defecto) | — | — | 82,3 % | — | — | 81,6 % |
+| Solo ensanchar, 3 ventanas (`--calibrar`) | +0,7 % | 6 / 26 | 85,0 % | +0,2 % | 9 / 33 | 84,5 % |
+| Ensanchar o angostar, 3 ventanas | +6,1 % | 12 / 27 | 73,8 % | +5,0 % | 18 / 38 | 72,3 % |
+| Lo mismo, con el factor a medio camino de 1 | −1,3 % | 21 / 18 | 78,5 % | −1,1 % | 34 / 22 | 77,8 % |
+| Ensanchar o angostar, 6 ventanas | +0,5 % | 18 / 21 | 77,2 % | +3,2 % | 23 / 33 | 74,8 % |
+| 6 ventanas, un factor por tramo del horizonte | +0,3 % | 18 / 21 | 77,0 % | +2,9 % | 23 / 33 | 74,2 % |
+| Mover el cuantil entero, 3 ventanas | +9,5 % | 11 / 28 | 72,5 % | +6,2 % | 15 / 41 | 71,9 % |
+| Un factor común a todos los establecimientos | −2,0 % | 30 / 9 | 80,3 % | −3,1 % | 34 / 22 | 78,3 % |
+
+- **Con 3 a 6 ventanas de un establecimiento, el factor es sobre todo ruido.** Dejar que
+  angoste las bandas las deja cortas (lo real bajo el P80 en el 72 a 77 % de las semanas)
+  y empeora la pérdida. Mover el cuantil entero, que además corrige un pronóstico que
+  viene bajo o alto, es lo que peor rinde. Aplicar solo la mitad del factor queda igual
+  que no calibrar (−1,3 % y −1,1 %, sin diferencia clara).
+- **Solo ayuda un factor común**, sacado de las ventanas de todos los establecimientos del
+  grupo: las bandas de Ensamble son algo anchas (el factor del P80 es 0,90 en los
+  hospitales, y 1,03 el del P95). La pérdida P80 baja un 2,0 % en los hospitales, mejor en
+  30 de 39. En SAPU y SUR no es claro: −3,1 % en la mediana, pero −0,5 % sumando todos, y
+  la cobertura baja a 78 %.
+- **No se implementó.** `run_forecast` ve un establecimiento a la vez, y un factor común
+  tendría que calcularse con muchos y repartirse con el paquete o con la copia semanal de
+  datos. Para una ganancia de un 2 % no lo vale por ahora; queda en la
+  [hoja de ruta](roadmap.md).
 
 ### Elegir el criterio
 
