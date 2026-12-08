@@ -7,7 +7,9 @@ Run by .github/workflows/datos.yml. Five steps:
 2. ``flunet``: copy Chile's WHO FluNet series (viral circulation) for the example
    regressor model ``ArmónicoFluNet``.
 3. ``demo``: run the default forecast for every establishment with enough
-   history and write one small JSON per establishment for the site's demo page.
+   history and write one small JSON per establishment for the site's demo page
+   (``demo/<code>.json``), and one more for each series of :data:`DEMO_SERIES` with
+   enough attendances (``demo/<serie>/<code>.json``).
 4. ``regresor``: the worked example of adding an external regressor. For the busiest
    establishments, compare Armónico with and without external regressors (holidays from
    the calendar, FluNet viral positivity) over many
@@ -55,6 +57,9 @@ import pandas as pd
 HORIZON = 26
 HISTORY_WEEKS_SHOWN = 156
 MIN_MEDIAN_WEEKLY = 10  # skip establishments with almost no activity
+# Series by cause or age the demo also shows, next to the total: those in which the
+# default model was measured (docs/modelos.md). Each one costs as much as the total.
+DEMO_SERIES = ("respiratorias", "pediatricas")
 
 # Regressor example: candidates compared against BASE on many short windows.
 REG_TOP = 40  # busiest establishments analysed (each takes a few minutes)
@@ -199,12 +204,12 @@ def regressor_block(weekly: pd.DataFrame, out_dir: str, region: str = "") -> dic
 
 
 def forecast_one(code: str, out_dir: str, cache_dir: str) -> dict:
-    """Forecast one establishment from the local mirror; return its index entry."""
+    """Forecast one establishment from the local mirror; return its index entry.
+
+    The entry lists in ``x`` the series of :data:`DEMO_SERIES` that also got a forecast.
+    """
     warnings.filterwarnings("ignore")
-    from urgencias_core.data.mirror import mirror_facilities, mirror_rows
-    from urgencias_core.data.series import COVID_EXCLUDE_YEARS, NoDataError, weekly_series
-    from urgencias_core.eval.metrics import WIS_QUANTILES
-    from urgencias_core.forecast import min_weeks_needed, run_forecast
+    from urgencias_core.data.mirror import mirror_facilities
 
     base = Path(out_dir).resolve().as_uri() + "/"
     fac = mirror_facilities(cache_dir=cache_dir, base_url=base, max_age_hours=1e9)
@@ -217,7 +222,26 @@ def forecast_one(code: str, out_dir: str, cache_dir: str) -> dict:
         "k": info.get("comuna", ""),
         "s": info.get("servicio", ""),
     }
-    df = mirror_rows({code}, cache_dir=cache_dir, base_url=base, max_age_hours=1e9)
+    out = forecast_series(entry, "total", out_dir, cache_dir)
+    if out["ok"]:
+        done = [s for s in DEMO_SERIES if forecast_series(entry, s, out_dir, cache_dir)["ok"]]
+        if done:
+            out["x"] = done
+    return out
+
+
+def forecast_series(entry: dict, serie: str, out_dir: str, cache_dir: str) -> dict:
+    """Forecast one series of an establishment and write its detail file; return the index
+    entry (``ok`` False with the reason when there is no forecast)."""
+    from urgencias_core.data.mirror import TOTAL_SERIES, mirror_rows
+    from urgencias_core.data.series import COVID_EXCLUDE_YEARS, NoDataError, weekly_series
+    from urgencias_core.eval.metrics import WIS_QUANTILES
+    from urgencias_core.forecast import min_weeks_needed, run_forecast
+
+    code = entry["c"]
+    total = serie == TOTAL_SERIES
+    base = Path(out_dir).resolve().as_uri() + "/"
+    df = mirror_rows({code}, cache_dir=cache_dir, base_url=base, max_age_hours=1e9, serie=serie)
     df = df[(df["year"] >= 2022) & ~df["year"].isin(COVID_EXCLUDE_YEARS)]
     weekly = weekly_series(df, code)
     if len(weekly) < min_weeks_needed(HORIZON):
@@ -268,9 +292,15 @@ def forecast_one(code: str, out_dir: str, cache_dir: str) -> dict:
         "semanas_backtest": res.backtest_weeks,
         "escala": {k: _round(v) for k, v in res.interval_scale.items()},
         "analisis": analysis_block(weekly),
-        "regresores": regressor_block(weekly, out_dir, entry["r"]),
     }
-    (Path(out_dir) / "demo" / f"{code}.json").write_text(
+    folder = Path(out_dir) / "demo"
+    if total:  # the regressor example of the demo is about the total of attendances
+        detail["regresores"] = regressor_block(weekly, out_dir, entry["r"])
+    else:
+        detail["serie"] = serie
+        folder = folder / serie
+        folder.mkdir(exist_ok=True)
+    (folder / f"{code}.json").write_text(
         json.dumps(detail, ensure_ascii=False, separators=(",", ":"))
     )
     return entry | {"ok": True, "m": res.best, "u": str(res.history["timestamp"].iloc[-1].date())}
@@ -281,11 +311,11 @@ def _local_cache(salida: Path) -> Path:
     import shutil
 
     from urgencias_core.data.flunet import FLUNET_FILE
-    from urgencias_core.data.mirror import FACILITIES_FILE, META_FILE
+    from urgencias_core.data.mirror import FACILITIES_FILE, META_FILE, SERIES_FILE
 
     local = salida / ".cache"
     (local / "espejo").mkdir(parents=True, exist_ok=True)
-    for f in ("diario.parquet", FACILITIES_FILE, META_FILE, FLUNET_FILE):
+    for f in ("diario.parquet", SERIES_FILE, FACILITIES_FILE, META_FILE, FLUNET_FILE):
         if (salida / f).exists():
             shutil.copy(salida / f, local / "espejo" / f)
     return local

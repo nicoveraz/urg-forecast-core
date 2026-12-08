@@ -9,7 +9,7 @@ name: datos
 # among parallel jobs (`--parte K/N` of scripts/construir_datos.py; N is the
 # length of each matrix) and a last job merges the parts and publishes:
 #
-#   espejo -> demo (4 parts) -> regresor (4 parts) -> publicar
+#   espejo -> demo (8 parts) -> regresor (4 parts) -> publicar
 on:
   schedule:
     - cron: "17 9 * * 2" # Tuesdays 09:17 UTC
@@ -71,7 +71,9 @@ jobs:
     timeout-minutes: 60
     strategy:
       matrix:
-        parte: [1, 2, 3, 4]
+        # three forecasts per establishment (the total and two series): more parts than
+        # the regressor example, to keep each job near a quarter of an hour
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -178,6 +180,7 @@ jobs:
           {
             echo "Datos hasta el $(jq -r .ultima_fecha salida/meta.json)."
             echo "Establecimientos con pronóstico: $(jq '[.establecimientos[] | select(.ok)] | length' salida/demo/indice.json) de $(jq '.establecimientos | length' salida/demo/indice.json)."
+            echo "Con serie respiratoria: $(jq '[.establecimientos[] | select(.x // [] | index("respiratorias"))] | length' salida/demo/indice.json); con serie de menores de 15 años: $(jq '[.establecimientos[] | select(.x // [] | index("pediatricas"))] | length' salida/demo/indice.json)."
             if [ -f salida/demo/regresor.json ]; then
               echo "Ejemplo de regresores: $(jq '.establecimientos | length' salida/demo/regresor.json) establecimientos."
             else

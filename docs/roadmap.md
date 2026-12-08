@@ -8,9 +8,11 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
 
 - **Más series en la copia semanal.** La rama `datos` trae el total diario y siete series
   por causa o edad (`--serie`: respiratorias, circulatorias, traumatismos, tránsito,
-  menores de 15 años, respiratorias en menores de 15 y 65 años y más). Faltan en la demo,
-  que solo muestra el total, y falta decidir si se agregan otras (salud mental, causas
-  respiratorias específicas como influenza o neumonía). Cada serie nueva es una línea en
+  menores de 15 años, respiratorias en menores de 15 y 65 años y más). La demo muestra el
+  total y dos de ellas, las respiratorias y las de menores de 15 años; cada serie que se
+  sume a la demo cuesta tanto cómputo semanal como el total (`DEMO_SERIES` en
+  `scripts/construir_datos.py`). Falta decidir si se agregan otras a la copia (salud
+  mental, causas respiratorias específicas como influenza o neumonía). Cada serie nueva es una línea en
   `MIRROR_SERIES` (`data/mirror.py`), por `IdCausa` y columnas de edad.
 - **Medir los modelos en las otras series.** Ensamble se eligió con el total de atenciones
   y ya se confirmó en las atenciones respiratorias y en las de menores de 15 años (ver
@@ -105,9 +107,9 @@ Revisadas el 6 y 7 de diciembre de 2026. Ninguna está integrada en el paquete.
 ## Operación y mantenimiento
 
 - **El flujo semanal de datos tarda cerca de 30 minutos.** Casi todo es ajustar modelos:
-  los pronósticos de la demo para unos 600 establecimientos y la comparación de regresores
-  en los 40 con más atenciones. Desde diciembre de 2026 cada una se reparte entre cuatro
-  trabajos en paralelo (`--parte K/N` en `scripts/construir_datos.py`) y un trabajo final
+  los pronósticos de la demo para unos 600 establecimientos (el total y dos series de
+  cada uno) y la comparación de regresores en los 40 con más atenciones. Desde diciembre de
+  2026 cada una se reparte entre varios trabajos en paralelo (`--parte K/N` en `scripts/construir_datos.py`) y un trabajo final
   junta las partes y publica; en un solo trabajo tardaba 93 minutos. Cada modelo que se
   suma a la demo lo alarga: si vuelve a acercarse a la hora, basta agregar partes a las
   matrices de `datos.yml`. Guardar resultados de una semana a otra no sirve, porque todos
