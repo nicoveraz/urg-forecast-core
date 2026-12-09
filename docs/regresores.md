@@ -387,8 +387,9 @@ que no se pudieron confirmar.
   ventanas de 24 semanas en las ocho posiciones, lo confirma: Ensamble baja entre un 1,1 %
   y un 3,6 % frente al de la 0.7.0 en todas. La medición con fechas conocidas a la fecha
   del pronóstico se hizo solo con el miembro armónico.
-- **Antofagasta fija el receso por establecimiento**: la tabla usa las fechas de la mayoría
-  (2025 y 2026) y la ventana aproximada donde no se pudo confirmar (2024).
+- **Antofagasta fija el receso por establecimiento desde 2025**: en 2024 la resolución fijó
+  uno común para toda la región y la tabla usa esas fechas; en 2025 y 2026, las de la
+  mayoría.
 
 Lo reproduce `experiments/calendario_escolar.py`. Las fechas, sus fuentes y sus dudas están
 en `src/urgencias_core/features/_data/` (la tabla y su `README`).

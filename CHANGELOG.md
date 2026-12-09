@@ -7,6 +7,14 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Corregido
+
+- **Antofagasta 2024 ya tiene fechas.** La resolución de ese año fija el receso de invierno
+  para todos los establecimientos de la región (24 de junio al 5 de julio, con jornadas sin
+  estudiantes el 19 y el 21 de junio); la fila estaba vacía y ese invierno usaba la ventana
+  aproximada del 12 al 26 de julio. La variable `is_school_holiday` cambia en esas
+  fechas para la región.
+
 ## [0.8.0] - 2026-12-08
 
 El modelo por defecto cambia: los tres miembros de Ensamble usan el calendario, así que

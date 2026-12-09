@@ -168,8 +168,9 @@ def test_school_holiday_known_cases() -> None:
     # summer: until the day before students return, from the day after the last class
     assert off("2026-03-03") and not off("2026-03-04")
     assert not off("2026-12-04") and off("2026-12-05")
-    # no confirmed break for Antofagasta in 2024: the approximate window
-    assert off("2024-07-20", "antofagasta") and not off("2024-06-26", "antofagasta")
+    # Antofagasta 2024: the resolution fixed one break for the whole region
+    # (24 June - 5 July), instead of the approximate window
+    assert off("2024-06-26", "antofagasta") and not off("2024-07-20", "antofagasta")
 
 
 def test_years_after_the_table_repeat_the_last_one() -> None:

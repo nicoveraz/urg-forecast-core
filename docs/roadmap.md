@@ -98,10 +98,10 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   2022-2027 (`features/_data/calendario_escolar.csv`). Cada diciembre hay que agregar el año
   siguiente desde las resoluciones que enlaza el Mineduc; mientras no esté, ese año repite
   las fechas del último, con lo que se conserva cerca de dos tercios de la mejora (ver
-  [Regresores](regresores.md#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)). Queda por confirmar el receso de
-  Antofagasta en 2024 (se fija por establecimiento), agregar los años anteriores a 2022 si
-  se suma historia, y separar el receso de invierno del verano, que hoy comparten una sola
-  variable. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
+  [Regresores](regresores.md#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)). Queda por
+  agregar los años anteriores a 2022 si se suma historia, y separar el receso de invierno
+  del verano, que hoy comparten una sola variable. **Primera contribución:** las 16 filas
+  de un año nuevo, con su fuente.
 
 ### Fuentes revisadas
 
