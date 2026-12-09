@@ -324,6 +324,20 @@ Version 0.2 narrowed the scope to DEIS-based forecasting. Version 0.1.0, which
 also included visit-level analytics, Monte Carlo simulation and a dashboard,
 remains on PyPI and Zenodo.
 
+> **Known issue in 0.1.0: the simulation underestimates the census.** The 0.1.0
+> simulator (`urgencias_core.simulation.engine.simulate`) counts, for each hour,
+> only the patients still present at the end of that hour, and places every
+> arrival at the start of its hour. A patient who arrives and leaves within the
+> same hour is not counted. The simulated census comes out below the real one,
+> and more so the shorter the stays: ten patients who stay 30 minutes each give
+> a mean census of 5 for that hour, and 0.1.0 returns 0. In the measurement
+> described in the commit that fixed it, the simulated census was about 30%
+> below the observed one. Do not use the simulated census of 0.1.0 to size
+> staffing. The fix (September 2026) is in this repository's history, after the
+> `v0.1.0` tag. No published version includes it, because 0.2 removed the
+> simulation. Details in the
+> [changelog](https://github.com/nicoveraz/urg-forecast-core/blob/main/CHANGELOG.md).
+
 If you use it in research, cite it via
 [`CITATION.cff`](https://github.com/nicoveraz/urg-forecast-core/blob/main/CITATION.cff)
 (concept DOI [10.5281/zenodo.21449610](https://doi.org/10.5281/zenodo.21449610)).

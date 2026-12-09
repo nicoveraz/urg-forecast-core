@@ -554,6 +554,20 @@ La versión 0.2 acotó el alcance al pronóstico con datos DEIS. La versión 0.1
 que incluía además análisis por atención, simulación Monte Carlo y un
 dashboard, sigue disponible en PyPI y Zenodo.
 
+> **Problema conocido de la 0.1.0: la simulación subestima el censo.** El
+> simulador de la 0.1.0 (`urgencias_core.simulation.engine.simulate`) cuenta en
+> cada hora solo a los pacientes que siguen presentes al final de esa hora, y
+> ubica cada llegada al inicio de su hora. Quien llega y se va dentro de la
+> misma hora no se cuenta. El censo simulado queda bajo el real, y más mientras
+> más cortas son las estadías: diez pacientes que están 30 minutos cada uno dan
+> un censo medio de 5 en esa hora, y la 0.1.0 entrega 0. En la medición descrita
+> en el commit del arreglo, el censo simulado quedó cerca de 30 % bajo el
+> observado. No uses el censo simulado de la 0.1.0 para dimensionar dotación.
+> El arreglo (septiembre de 2026) está en la historia de este repositorio,
+> después del tag `v0.1.0`. Ninguna versión publicada lo incluye, porque la 0.2
+> retiró la simulación. Detalle en el
+> [registro de cambios](https://github.com/nicoveraz/urg-forecast-core/blob/main/CHANGELOG.md).
+
 Si lo usas en investigación, cítalo usando
 [`CITATION.cff`](https://github.com/nicoveraz/urg-forecast-core/blob/main/CITATION.cff)
 (DOI concepto [10.5281/zenodo.21449610](https://doi.org/10.5281/zenodo.21449610)).
