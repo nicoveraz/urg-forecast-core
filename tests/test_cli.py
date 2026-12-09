@@ -115,6 +115,18 @@ def test_summary_flags_stale_data() -> None:
     assert "Atención" not in summary_text(result, today=last)
 
 
+def test_summary_does_not_suggest_widening_after_a_short_backtest() -> None:
+    from dataclasses import replace
+
+    df = load_deis(["24-115"], offline=True)
+    result = run_forecast(weekly_series(df, "24-115"), 4, code="24-115", name="F")
+    _, n = result.coverage80
+    short = summary_text(replace(result, coverage80=(n // 2, n)))
+    assert "Bastante menos que el 80 % esperable" in short
+    assert "No anticipa el" in short and "si eso sigue" not in short
+    assert "Bastante menos" not in summary_text(replace(result, coverage80=(n, n)))
+
+
 def test_facility_code_variants_both_formats() -> None:
     assert facility_code_variants("24-105") >= {"24-105", "124105"}
     assert facility_code_variants("124115") >= {"124115", "24-115"}

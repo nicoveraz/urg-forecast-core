@@ -108,9 +108,13 @@ def _coverage_line(result: ForecastResult) -> str:
     covered, n = result.coverage80
     if result.interval_scale or not n or covered / n >= LOW_COVERAGE:
         return ""
+    # Measured on Ensamble's forecasts (docs/modelos.md): a backtest this short of the
+    # P80 says nothing about the next forecast, and widening after it did worse.
     return (
-        "Bastante menos que el 80 % esperable, lo típico cuando la demanda cambia de nivel;\n"
-        "si eso sigue, --calibrar ensancha las bandas según ese error."
+        "Bastante menos que el 80 % esperable. Con tres ventanas le pasa a cerca de uno de\n"
+        "cada ocho establecimientos aunque los intervalos estén bien, porque el error de\n"
+        "una ventana es sobre todo de nivel y afecta a todas sus semanas. No anticipa el\n"
+        "próximo pronóstico: ensanchar con --calibrar rindió peor en esos casos."
     )
 
 

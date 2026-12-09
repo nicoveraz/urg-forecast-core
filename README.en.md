@@ -76,8 +76,10 @@ Backtest: 3 ventanas de 26 semanas, promedio (* pronostica; los demás, de refer
 | SeasonalNaive |   403 |     19.7 |         259.2 |
 +---------------+-------+----------+---------------+
 Con Ensamble, el valor real quedó bajo el P80 en 30 de 78 semanas.
-Bastante menos que el 80 % esperable, lo típico cuando la demanda cambia de nivel;
-si eso sigue, --calibrar ensancha las bandas según ese error.
+Bastante menos que el 80 % esperable. Con tres ventanas le pasa a cerca de uno de
+cada ocho establecimientos aunque los intervalos estén bien, porque el error de
+una ventana es sobre todo de nivel y afecta a todas sus semanas. No anticipa el
+próximo pronóstico: ensanchar con --calibrar rindió peor en esos casos.
 Armónico tuvo menor pérdida P80 en estas ventanas; con tan pocas semanas eso
 es en buena parte azar. Elegir así rindió peor que Ensamble en 40 hospitales
 (docs/modelos.md). Para elegir igual: --criterio p80.
@@ -188,8 +190,10 @@ honest backtest. You do not get:
 - **Detail.** It forecasts **total weekly attendances** or one of the `--serie`
   series (respiratory causes, under 15 and a few others), not by acuity, and not
   daily or hourly. The models were chosen and measured on the total.
-- **Exact intervals.** Step 5 widens them by past error, which does not
-  anticipate an unusual season.
+- **Exact intervals.** Across all establishments the P80 keeps its promise (the
+  actual value stays under it in about 80 % of the weeks), but in a single one
+  it can fall short for a whole season if demand changes level, and past
+  errors do not anticipate that.
 - **Validation.** It has not been validated as a clinical or operational
   decision tool, and DEIS data are aggregated and published with a lag.
 

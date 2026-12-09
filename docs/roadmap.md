@@ -42,19 +42,22 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
 
 ## Modelos y evaluación
 
-- **Intervalos que se quedan cortos cuando cambia el nivel.** Cuando la demanda sube de un
-  año a otro, el P80 queda bajo lo real en muchas más semanas de lo esperado (en el Hospital
-  de Puerto Montt, a noviembre de 2026, cubrió el 38 % de las semanas del backtest).
-  `eval/calibration.py` ensancha las bandas con un solo factor para todo el horizonte, pero
-  en 40 hospitales empeoró la pérdida P80 en la mayoría, así que quedó desactivado por
-  defecto (ver [Calibrar los intervalos](modelos.md#calibrar-los-intervalos)). En
-  diciembre de 2026 se probó dejar que también angoste, un factor por tramo del horizonte,
-  más ventanas y mover el cuantil entero: con las ventanas de un solo establecimiento
-  ninguna rinde más que no calibrar. Solo ayudó, poco, un factor común a todos los
-  establecimientos (−2 % de pérdida P80 en hospitales). Queda por probar ese factor
-  calculado cada semana en el flujo de datos y publicado con la copia, y una calibración
-  que reaccione al cambio de nivel reciente (los errores de las últimas semanas, no de
-  ventanas de hace meses).
+- **Anticipar los cambios de nivel.** En la red completa el P80 cumple (lo real queda
+  debajo en el 80 % de las semanas), pero en un establecimiento el backtest sale corto en
+  uno de cada ocho casos: el error de una ventana es de nivel y afecta a todas sus
+  semanas. No se arregla calibrando. En diciembre de 2026 se probó todo lo que usa los
+  errores del propio establecimiento (ensanchar, angostar, por tramo del horizonte, más
+  ventanas, mover el cuantil, los errores más recientes) y nada rinde más que no
+  calibrar, porque un backtest corto no anticipa el pronóstico siguiente (ver
+  [Calibrar los intervalos](modelos.md#un-backtest-corto-no-anticipa-el-pronóstico-siguiente)).
+  Lo que queda es del modelo: probar si una tendencia amortiguada, o el crecimiento del
+  último año como variable, reduce el error de nivel a 26 semanas. Y un intervalo para el
+  total de varias semanas, que es donde un error de nivel pesa más y que hoy no se
+  entrega.
+- **Un factor común para las bandas.** Lo único que bajó la pérdida P80 fue un factor
+  igual para todos los establecimientos, que angosta un poco el P80 (−2 % en hospitales;
+  en SAPU y SUR no es claro). Habría que calcularlo cada semana con los backtests de la
+  demo y publicarlo con la copia de datos. Por ahora no lo vale.
 - **Juntar la evidencia de varios establecimientos.** El veredicto de un establecimiento
   sale de 36 ventanas y es una señal débil: `compare_models` ya muestra el tamaño del
   cambio con su intervalo y puede combinar las posiciones de las ventanas (`positions`),

@@ -166,9 +166,12 @@ calibrar lo llevaba a 83 y 86 %, más margen del que el P80 promete.
 
 Calibrar solo ayudó en las ventanas en que el modelo se quedó muy corto (lo real sobre el
 P80 en más de la mitad de las semanas, típicamente porque la demanda cambió de nivel): ahí
-bajó la pérdida un 9 %. Pero eso no se sabe de antemano. Por eso quedó desactivado por
-defecto: `--calibrar` (o `calibrate=True`) lo activa, y el resumen lo sugiere cuando el P80
-quedó bajo lo real en mucho más de 1 de cada 5 semanas del backtest.
+bajó la pérdida un 9 %. Pero eso no se sabe de antemano, y que el backtest haya salido
+corto no lo anticipa (ver
+[más abajo](#un-backtest-corto-no-anticipa-el-pronóstico-siguiente)). Por eso quedó
+desactivado por defecto: `--calibrar` (o `calibrate=True`) lo activa. Hasta diciembre de
+2026 el resumen lo sugería cuando el P80 quedaba bajo lo real en mucho más de 1 de cada 5
+semanas del backtest; ya no lo hace.
 
 **Una calibración que también angoste tampoco rinde, si se estima por establecimiento.**
 En diciembre de 2026 se probaron otras formas de usar los mismos errores, sobre los
@@ -186,12 +189,23 @@ que terminaron antes de la que se evalúa. Cada celda compara con no calibrar.
 | 6 ventanas, un factor por tramo del horizonte | +0,3 % | 18 / 21 | 77,0 % | +2,9 % | 23 / 33 | 74,2 % |
 | Mover el cuantil entero, 3 ventanas | +9,5 % | 11 / 28 | 72,5 % | +6,2 % | 15 / 41 | 71,9 % |
 | Un factor común a todos los establecimientos | −2,0 % | 30 / 9 | 80,3 % | −3,1 % | 34 / 22 | 78,3 % |
+| Con las semanas ya observadas de las ventanas sin terminar, 6 ventanas | +4,0 % | 15 / 24 | 76,2 % | +2,5 % | 25 / 31 | 74,1 % |
+| Lo mismo, con el factor a medio camino de 1 | −1,1 % | 23 / 16 | 79,9 % | −1,3 % | 35 / 21 | 78,7 % |
+| Corregir el nivel con el error de las últimas 16 semanas | +15,7 % | 9 / 30 | 79,0 % | +8,2 % | 14 / 42 | 79,0 % |
+| Lo mismo, a medio camino | +2,5 % | 14 / 25 | 81,7 % | +1,3 % | 23 / 33 | 81,5 % |
 
 - **Con 3 a 6 ventanas de un establecimiento, el factor es sobre todo ruido.** Dejar que
   angoste las bandas las deja cortas (lo real bajo el P80 en el 72 a 77 % de las semanas)
   y empeora la pérdida. Mover el cuantil entero, que además corrige un pronóstico que
   viene bajo o alto, es lo que peor rinde. Aplicar solo la mitad del factor queda igual
   que no calibrar (−1,3 % y −1,1 %, sin diferencia clara).
+- **Usar errores más recientes tampoco ayuda.** Las calibraciones de arriba esperan a que
+  una ventana termine, así que su error más nuevo es el de un pronóstico hecho hace medio
+  año. Una ventana de 24 semanas que partió hace 8 ya tiene 8 semanas para comparar. Con
+  ellas, el factor de las bandas sigue siendo ruido, y corregir el nivel del pronóstico
+  con el error de las últimas 16 semanas es lo que peor rinde de todo lo probado (+15,7 %
+  en hospitales, +8,2 % en SAPU y SUR): el modelo ya se reajustó con esas semanas, y lo
+  que le faltó al pronóstico anterior no le falta al nuevo.
 - **Solo ayuda un factor común**, sacado de las ventanas de todos los establecimientos del
   grupo: las bandas de Ensamble son algo anchas (el factor del P80 es 0,90 en los
   hospitales, y 1,03 el del P95). La pérdida P80 baja un 2,0 % en los hospitales, mejor en
@@ -201,6 +215,63 @@ que terminaron antes de la que se evalúa. Cada celda compara con no calibrar.
   tendría que calcularse con muchos y repartirse con el paquete o con la copia semanal de
   datos. Para una ganancia de un 2 % no lo vale por ahora; queda en la
   [hoja de ruta](roadmap.md).
+
+#### Un backtest corto no anticipa el pronóstico siguiente
+
+**En la red completa, los intervalos de Ensamble cumplen.** En los 604 establecimientos de
+la demo (tres ventanas de 26 semanas en cada uno, datos al 7 de diciembre de 2026) lo real
+quedó bajo el P80 en el 80,4 % de las semanas. En la medición de arriba, sin calibrar, y
+en una muestra aparte de 145 establecimientos de toda la red (hospitales, SAPU, SUR y
+SAR tomados al azar):
+
+| Lo real quedó bajo el | Hospitales | SAPU y SUR | Muestra de la red |
+|---|---|---|---|
+| P20 | 16,8 % | 16,5 % | 16,5 % |
+| P50 | 50,1 % | 49,5 % | 49,7 % |
+| P80 | 81,8 % | 82,2 % | 82,9 % |
+| P95 | 94,4 % | 95,0 % | 95,4 % |
+| P80, semanas 1 a 4 del pronóstico | 80,4 % | 81,2 % | 81,2 % |
+| P80, semanas 5 a 13 | 80,8 % | 81,0 % | 81,9 % |
+| P80, semanas 14 a 24 | 83,0 % | 83,6 % | 84,4 % |
+
+**En un establecimiento y con tres ventanas, el resultado se mueve mucho.** El error de
+una ventana es sobre todo de nivel: la demanda quedó más alta o más baja que lo
+pronosticado, y eso afecta a todas sus semanas a la vez (del error semanal, el 24 % de la
+varianza en hospitales, el 51 % en SAPU y SUR y el 44 % en la muestra de la red es
+común a la ventana). Si las semanas
+fueran independientes, casi ninguna ventana tendría menos de la mitad de sus semanas bajo
+el P80. Pasa en el 9 % de las ventanas de hospitales y en el 6 % de las de SAPU y SUR, y
+en el 27 % y el 20 % todas las semanas quedan bajo el P80. Con tres ventanas, el backtest
+muestra menos de 65 % en el 15 % de los casos en hospitales, en el 12 % en SAPU y SUR
+y en el 11 % en la muestra de la red; en la demo, en 72 de los 604 establecimientos.
+
+**Y ese resultado no dice qué va a pasar con el pronóstico siguiente.** Para cada
+pronóstico de la medición se miraron las tres ventanas que habían terminado en esa fecha,
+como las vería `run_forecast`:
+
+| | Hospitales | SAPU y SUR | Muestra de la red |
+|---|---|---|---|
+| Correlación entre las semanas bajo el P80 del backtest y las del pronóstico siguiente | +0,11 | +0,13 | +0,13 |
+| Correlación entre el error de nivel de una ventana y el de la que terminó justo antes | +0,02 | +0,05 | +0,04 |
+| Tras un backtest corto (menos de 65 %), semanas del pronóstico siguiente bajo el P80 | 80 % | 73 % | 78 % |
+| Tras los demás | 84 % | 84 % | 85 % |
+| Ensanchar tras un backtest corto: cambio de la pérdida P80 | +22,7 % | +33,6 % | +26,3 % |
+| Establecimientos donde ensanchar ahí rinde más / menos | 3 / 15 | 5 / 17 | 12 / 49 |
+
+Después de un backtest corto, el pronóstico siguiente queda casi tan bien cubierto como
+cualquier otro, y ensanchar las bandas en ese caso, que era lo que el resumen sugería, es
+donde más daño hace. En la muestra de la red las calibraciones se ordenan igual que
+arriba: corregir el nivel con el error reciente sube la pérdida P80 un 13,2 % (peor en
+116 de 145), ensanchar con las semanas recientes un 4,9 %, y solo el factor común la
+baja, un 2,0 % (mejor en 85, peor en 60). Por eso ninguna calibración con los errores
+del propio establecimiento rinde: no hay nada estable que aprender de ellos. Lo que falla en una
+ventana corta es el nivel, y anticipar un cambio de nivel es tarea del modelo, no de la
+calibración.
+
+Desde diciembre de 2026, cuando el backtest sale corto, el resumen y la demo dicen eso en
+vez de sugerir `--calibrar`, y la demo muestra junto al resultado del establecimiento el
+de toda la red, que es el que dice si los intervalos cumplen. Lo reproduce
+`experiments/calibracion.py`, cuyo resumen termina con este diagnóstico.
 
 ### Elegir el criterio
 
