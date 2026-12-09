@@ -350,7 +350,7 @@ pronósticos, cuantil por cuantil. Es el que pronostica por defecto. Código en
   del establecimiento (ver [ArmónicoCalendario](#armónicocalendario) y
   [AutoARIMACalendario y MSTLCalendario](#autoarimacalendario-y-mstlcalendario)).
 - **Miembros:** hasta la 0.6.1 eran AutoARIMA, Armónico y MSTL; en la 0.7.0 el armónico
-  pasó a llevar el calendario, y después los otros dos. Cada cambio se midió antes (ver
+  pasó a llevar el calendario, y en la 0.8.0 los otros dos. Cada cambio se midió antes (ver
   [Regresores](regresores.md#las-vacaciones-escolares-con-las-fechas-reales)).
 - **Para experimentar:** `MedianEnsemble` acepta cualquier conjunto de modelos. Pásalo
   como `partial(MedianEnsemble, miembros)`: si los miembros están en el mismo backtest,
