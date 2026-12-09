@@ -7,6 +7,24 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Agregado
+
+- **Mediciones sobre el calendario en AutoARIMA y MSTL** (`experiments/calendario_arima.py`
+  y `experiments/calendario_conocido.py`; resultados en `docs/regresores.md`). Ensamble
+  queda como estaba y ningún pronóstico cambia:
+  - Estimar el calendario dentro del ARIMA, como regresores del propio modelo, rinde
+    menos que restarlo antes: la pérdida P80 queda entre un 1,8 % y un 4,3 % peor que
+    con `AutoARIMACalendario` en cinco de seis grupos (hospitales a 4 y 26 semanas, SAPU
+    y SUR, menores de 15 años, respiratorias); en 65 años y más no hay diferencia clara.
+    Dentro de Ensamble no cambia nada.
+  - Separar el receso de invierno de las vacaciones de verano no aporta: Ensamble queda
+    entre un 0,3 % y un 1,7 % peor en los seis grupos.
+  - Los hospitales donde `AutoARIMACalendario` empeora no son siempre los mismos: entre
+    la mitad anterior y la posterior de las ventanas, la correlación del cambio es +0,10.
+  - Con las fechas escolares conocidas a la fecha del pronóstico y el calendario en los
+    tres miembros de Ensamble, al día no se pierde nada; con la tabla atrasada un año la
+    pérdida P80 sube un 2,0 % en hospitales y un 1,1 % en SAPU y SUR.
+
 ## [0.8.0] - 2026-12-08
 
 El modelo por defecto cambia: los tres miembros de Ensamble usan el calendario, así que

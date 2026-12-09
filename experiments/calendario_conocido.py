@@ -19,8 +19,12 @@ were known in each scenario, with two ways of filling the years that were not:
 
 Each of the four models is compared with ``ArmónicoCalendario`` with every date known
 (the oracle of the earlier measurements) and with the plain Armónico, alone and as the
-harmonic member of ``Ensamble``. Results are written as CSV. Not part of the installed
-package.
+harmonic member of ``Ensamble`` (as it was in 0.7.0: AutoARIMA and MSTL without calendar).
+
+Since 0.8.0 the three members of ``Ensamble`` use the calendar. ``EnsambleTres`` is that
+ensemble with every date known, and ``EnsambleTresOrigen`` and ``EnsambleTresAtrasado``
+give its three members only the dates of each scenario, filled as the package does
+(``Anterior``). Results are written as CSV. Not part of the installed package.
 
     uv run python experiments/calendario_conocido.py --espejo CARPETA --out resultados/
 
@@ -31,7 +35,7 @@ from __future__ import annotations
 
 import warnings
 from datetime import timedelta
-from functools import partial
+from functools import lru_cache, partial
 
 import pandas as pd
 from calendario_ensamble import WINDOWS, load_weekly, main, window_rows
@@ -48,7 +52,13 @@ PAIRS = (  # (base, candidate)
     *(("Ensamble", f"Ensamble{v}") for v in VARIANTS),
     ("EnsambleSinCalendario", "Ensamble"),
     *(("EnsambleSinCalendario", f"Ensamble{v}") for v in VARIANTS),
+    ("EnsambleSinCalendario", "EnsambleTres"),
+    *(("EnsambleTres", f"EnsambleTres{s}") for s in SCENARIOS),
+    *(("EnsambleSinCalendario", f"EnsambleTres{s}") for s in SCENARIOS),
+    *(("AutoARIMACalendario", f"AutoARIMA{s}") for s in SCENARIOS),
+    *(("MSTLCalendario", f"MSTL{s}") for s in SCENARIOS),
 )
+PACKAGE_FILL = "Anterior"  # what the package does with the years it does not have
 DATE_FIELDS = (
     "inicio_invierno",
     "termino_invierno",
@@ -94,6 +104,7 @@ def dates_as_known(region: str, known: frozenset[int], fill: str) -> dict:
     return out
 
 
+@lru_cache(maxsize=64)
 def table_as_known(region: str, known: frozenset[int], fill: str, end: str) -> pd.DataFrame:
     """The weekly calendar of ``region`` built from the dates of :func:`dates_as_known`."""
     import urgencias_core.features.calendar as cal
@@ -111,17 +122,27 @@ def as_known_model(region: str, scenario: str, fill: str, end: str):
     """A factory of ``ArmónicoCalendario`` that sees the calendar of the scenario."""
     from urgencias_core.models.exogenous import HarmonicExogenous
 
-    tables: dict[frozenset[int], pd.DataFrame] = {}
-
     class AsKnown(HarmonicExogenous):
         @property
         def regressors(self) -> pd.DataFrame:
             known = known_years(region, self._origin, scenario)
-            if known not in tables:
-                tables[known] = table_as_known(region, known, fill, end)
-            return tables[known]
+            return table_as_known(region, known, fill, end)
 
     return partial(AsKnown, None, COLUMNS, known_future=True)
+
+
+def as_known_adjusted(inner, region: str, scenario: str, end: str):
+    """A factory of ``inner`` with the calendar of the scenario taken out of its history
+    and added to its forecast, as ``AutoARIMACalendario`` and ``MSTLCalendario`` do."""
+    from urgencias_core.models.exogenous import RegressorAdjusted
+
+    regression = as_known_model(region, scenario, PACKAGE_FILL, end)
+
+    class AdjustedAsKnown(RegressorAdjusted):
+        def _regression_model(self):
+            return regression()
+
+    return partial(AdjustedAsKnown, inner, None, COLUMNS, known_future=True)
 
 
 def one(args: tuple[str, str, str, str, int, int]) -> pd.DataFrame:
@@ -139,7 +160,7 @@ def one(args: tuple[str, str, str, str, int, int]) -> pd.DataFrame:
         return pd.DataFrame()
     key = school_region(region) or DEFAULT_SCHOOL_REGION
     every = default_models(key)
-    models = {m: every[m] for m in ("AutoARIMA", "Armónico", "ArmónicoCalendario", "MSTL")}
+    models = {m: every[m] for m in every if m not in ("SeasonalNaive", "Ensamble")}
     end = f"{weekly['timestamp'].max().year + 2}-12-31"
     for scenario in SCENARIOS:
         for fill in FILLS:
@@ -150,6 +171,14 @@ def one(args: tuple[str, str, str, str, int, int]) -> pd.DataFrame:
         # the same factories, so the backtest combines their predictions without refitting
         members = {m: models[m] for m in ("AutoARIMA", harmonic, "MSTL")}
         models[name] = partial(MedianEnsemble, members)
+    three = {"EnsambleTres": [f"{m}Calendario" for m in ("AutoARIMA", "Armónico", "MSTL")]}
+    for scenario in SCENARIOS:
+        for inner in ("AutoARIMA", "MSTL"):
+            models[f"{inner}{scenario}"] = as_known_adjusted(every[inner], key, scenario, end)
+        harmonic = f"Armónico{scenario}{PACKAGE_FILL}"
+        three[f"EnsambleTres{scenario}"] = [f"AutoARIMA{scenario}", harmonic, f"MSTL{scenario}"]
+    for name, members in three.items():
+        models[name] = partial(MedianEnsemble, {m: models[m] for m in members})
     run = backtest(weekly, models, length, WINDOWS, step, quantiles=WIS_QUANTILES)
     return window_rows(code, run)
 

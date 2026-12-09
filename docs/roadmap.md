@@ -68,15 +68,6 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
   probar otros miembros (TBATS) o pesos sacados del backtest, siempre frente a la mediana
   simple de los tres actuales.
-- **Afinar el calendario en AutoARIMA y MSTL.** Los tres miembros de Ensamble conocen los
-  feriados y las vacaciones escolares de la región: el armónico en su regresión, y
-  AutoARIMA y MSTL con un ajuste que resta el efecto del calendario de la historia y lo
-  suma al pronóstico (ver
-  [Regresores](regresores.md#el-calendario-en-autoarima-y-mstl)). Ensamble bajó la pérdida
-  P80 cerca de un 4 % más. Queda por probar: estimar el efecto dentro del ARIMA
-  (regresores en el propio modelo) en vez de restarlo antes, porque `AutoARIMACalendario`
-  empeora en uno de cada tres hospitales aunque mejore en la mediana; y medir con las
-  fechas conocidas a la fecha del pronóstico, que solo se hizo para el miembro armónico.
 - **Granularidad diaria.** Todo es semanal. Pasar a diario exige revisar el rezago con que
   el DEIS completa cada día.
 
@@ -99,9 +90,11 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   siguiente desde las resoluciones que enlaza el Mineduc; mientras no esté, ese año repite
   las fechas del último, con lo que se conserva cerca de dos tercios de la mejora (ver
   [Regresores](regresores.md#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)). Queda por confirmar el receso de
-  Antofagasta en 2024 (se fija por establecimiento), agregar los años anteriores a 2022 si
-  se suma historia, y separar el receso de invierno del verano, que hoy comparten una sola
-  variable. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
+  Antofagasta en 2024 (se fija por establecimiento) y agregar los años anteriores a 2022
+  si se suma historia. Separar el receso de invierno del verano, que comparten una sola
+  variable, ya se midió y no aporta (ver
+  [Regresores](regresores.md#dos-variantes-que-no-rindieron-más)).
+  **Primera contribución:** las 16 filas de un año nuevo, con su fuente.
 
 ### Fuentes revisadas
 

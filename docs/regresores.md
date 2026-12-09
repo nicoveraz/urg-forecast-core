@@ -321,6 +321,57 @@ Con estos resultados, Ensamble es ahora la mediana de `AutoARIMACalendario`,
 `ArmónicoCalendario` y `MSTLCalendario`. AutoARIMA y MSTL sin calendario se siguen midiendo
 en cada backtest, como referencia.
 
+#### Dos variantes que no rindieron más
+
+`AutoARIMACalendario` mejora en la mediana, pero empeora en cerca de uno de cada tres
+hospitales. En diciembre de 2026 se probaron dos cambios para ver si eso se podía
+corregir (`experiments/calendario_arima.py`, mismas ventanas; con `--persistencia`
+compara la mitad anterior y la posterior de las ventanas de cada establecimiento):
+
+- **Estimar el calendario dentro del ARIMA.** En vez de restar el efecto antes de
+  ajustar, las tres variables entran como regresores del propio modelo, que estima sus
+  coeficientes junto con la estructura ARIMA (`AutoARIMA.fit(y, X=...)` de statsforecast).
+- **Separar el receso de invierno de las vacaciones de verano**, que hoy comparten una
+  sola variable, en los tres miembros.
+
+Cada celda es el cambio mediano de la pérdida P80 y, entre paréntesis, en cuántos
+establecimientos mejora y en cuántos empeora.
+
+| Establecimientos y serie | Ventanas | ARIMA con el calendario adentro, frente a `AutoARIMACalendario` | Ensamble con ese ARIMA, frente a Ensamble | Ensamble con el receso separado, frente a Ensamble | Ensamble frente a Ensamble sin su ARIMA |
+|---|---|---|---|---|---|
+| 40 hospitales, total | 4 semanas | +2,7 % (16 / 24) | +0,2 % (18 / 22) | +1,7 % (9 / 31) | −3,7 % (31 / 9) |
+| 39 hospitales, total | 26 semanas | +1,8 % (12 / 27) | +0,1 % (18 / 21) | +0,9 % (11 / 28) | −1,8 % (26 / 13) |
+| 56 SAPU y SUR, total | 26 semanas | +3,0 % (13 / 43) | +0,6 % (17 / 39) | +0,8 % (17 / 39) | −2,3 % (39 / 17) |
+| 36 hospitales, menores de 15 años | 26 semanas | +2,1 % (15 / 21) | −0,9 % (21 / 15) | +1,5 % (10 / 26) | −1,4 % (23 / 13) |
+| 39 hospitales, atenciones respiratorias | 26 semanas | +4,3 % (9 / 30) | +0,3 % (16 / 23) | +0,7 % (13 / 26) | −0,4 % (23 / 16) |
+| 36 hospitales, 65 años y más | 26 semanas | −0,7 % (23 / 13) | −0,4 % (23 / 13) | +0,3 % (13 / 23) | +0,1 % (15 / 21) |
+
+- **Adentro del ARIMA rinde menos que restarlo antes**, en cinco de los seis grupos (entre
+  un 1,8 % y un 4,3 % más de pérdida P80). En el total y en menores de 15 años sigue
+  siendo mejor que AutoARIMA sin calendario, pero conserva menos de la mejora; en las
+  atenciones respiratorias queda peor que sin calendario (+3,2 %). Dentro de Ensamble la
+  diferencia casi desaparece (entre −0,9 % y +0,6 %, sin un signo claro), porque la
+  mediana amortigua a cada miembro.
+- **Separar invierno y verano no aporta.** Ensamble queda entre un 0,3 % y un 1,7 % peor
+  en los seis grupos, y ningún miembro mejora: es una variable más que estimar con las
+  mismas pocas semanas de receso por año.
+- **En 65 años y más el calendario no le sirve a AutoARIMA**, ni restado antes (+0,8 %
+  frente a AutoARIMA sin calendario, mejor en 16 y peor en 20) ni adentro (−1,0 %, 21 /
+  15). Es la serie donde Ensamble tampoco gana con el calendario en sus tres miembros.
+- **Los hospitales donde `AutoARIMACalendario` empeora no son siempre los mismos.** Con
+  las ventanas de cada hospital partidas en una mitad anterior y una posterior (26
+  semanas, total), empeora en 13 y en 19 de 39; en las dos mitades, en 7, cuando por azar
+  se esperarían 6. La correlación entre el cambio de una mitad y el de la otra es +0,10
+  (+0,15 en SAPU y SUR, +0,04 en menores de 15 años, +0,11 en las respiratorias). No es
+  un grupo de establecimientos al que el calendario le haga mal: es la variación de 16
+  ventanas que se traslapan. Por eso tampoco sirve elegir por establecimiento si usar el
+  ajuste. A 4 semanas, con 36 ventanas, sí hay algo que se repite (+0,46), pero ahí
+  empeoran pocos: 8 y 6 de 39, y 3 en las dos mitades.
+- **El miembro ARIMA sigue aportando.** Sin él, la mediana de los otros dos rinde entre
+  un 0,4 % y un 3,7 % menos en cinco grupos; en 65 años y más da lo mismo.
+
+Ensamble queda como estaba.
+
 #### Cuando las fechas del año siguiente todavía no se publican
 
 Las fechas escolares de un año se publican en noviembre o diciembre del anterior. Un
@@ -366,7 +417,22 @@ entre paréntesis, en cuántos establecimientos mejora y en cuántos empeora.
   la tabla atrasada un año la pérdida P80 baja un 1,1 % en los hospitales (mejor en 32,
   peor en 7) y un 0,7 % en SAPU y SUR (39 / 17) repitiendo el último año, y un 0,9 %
   (28 / 11) y un 0,1 % (30 / 26) con las ventanas fijas. Con todas las fechas baja un
-  1,6 % y un 0,9 %. Esto se midió con el calendario solo en el miembro armónico.
+  1,6 % y un 0,9 %. Esto es con el calendario solo en el miembro armónico, como en la
+  0.7.0.
+- **Con el calendario en los tres miembros, igual.** Se repitió dando a AutoARIMA y a
+  MSTL las mismas fechas que al armónico, con los años que faltan llenados como lo hace
+  el paquete. Frente al Ensamble sin calendario:
+
+  | Fechas conocidas | 39 hospitales | 56 SAPU y SUR |
+  |---|---|---|
+  | Todas | −5,7 % (30 / 9) | −5,3 % (46 / 10) |
+  | Al día | −5,7 % (30 / 9) | −5,3 % (46 / 10) |
+  | Atrasado un año | −3,2 % (30 / 9) | −4,2 % (42 / 14) |
+
+  Al día no se pierde nada (+0,1 % y 0,0 % frente a conocer todas las fechas). Con un
+  año de atraso la pérdida P80 sube un 2,0 % y un 1,1 %, y se conserva más de la mitad
+  de la mejora. Cada miembro pierde parecido: AutoARIMA un 1,0 % y un 1,1 %, MSTL un
+  1,6 % y un 0,7 %. La cobertura del P80 no cambia.
 
 Por eso, desde diciembre de 2026 el paquete repite las fechas del último año de la tabla
 en los años posteriores, en vez de usar las ventanas fijas. Actualizarlo sigue siendo lo
@@ -385,8 +451,7 @@ que no se pudieron confirmar.
 - **El calendario en AutoARIMA y MSTL se midió aquí en una sola posición de las
   ventanas.** La comparación de [Combinar o elegir](modelos.md#combinar-o-elegir), con
   ventanas de 24 semanas en las ocho posiciones, lo confirma: Ensamble baja entre un 1,1 %
-  y un 3,6 % frente al de la 0.7.0 en todas. La medición con fechas conocidas a la fecha
-  del pronóstico se hizo solo con el miembro armónico.
+  y un 3,6 % frente al de la 0.7.0 en todas.
 - **Antofagasta fija el receso por establecimiento**: la tabla usa las fechas de la mayoría
   (2025 y 2026) y la ventana aproximada donde no se pudo confirmar (2024).
 

@@ -290,8 +290,12 @@ class RegressorAdjusted:
             **kwargs,
         )
 
+    def _regression_model(self) -> HarmonicExogenous:
+        """The regression that estimates the effect (a fresh one per fit)."""
+        return HarmonicExogenous(self._source, self.columns, **self._kwargs)
+
     def fit(self, history: pd.DataFrame, target_col: str) -> None:
-        self._regression = HarmonicExogenous(self._source, self.columns, **self._kwargs)
+        self._regression = self._regression_model()
         self._regression.fit_regression(history, target_col)
         adjusted = history.copy()
         effect = self._regression.effect(history["timestamp"])
