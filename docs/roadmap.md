@@ -44,15 +44,15 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   en 40 hospitales empeoró la pérdida P80 en la mayoría, así que quedó desactivado por
   defecto (ver [Calibrar los intervalos](modelos.md#calibrar-los-intervalos)). Falta una calibración que también
   angoste, por horizonte o conformal, y que rinda mejor que no calibrar.
-- **Un veredicto por establecimiento más estable.** `compare_models` decide `mejora` o
-  `empeora` con una prueba de signos sobre 36 ventanas, y un regresor que gana dos de cada
-  tres queda justo en el umbral: con el calendario escolar, los hospitales con `mejora` van
-  de 11 a 22 según la semana en que se corra. Cambiar la prueba (Wilcoxon, prueba t) no lo
-  resuelve, y combinar las cuatro posiciones de las ventanas da un veredicto que no
-  depende de la semana, pero cuesta cuatro backtests (ver
-  [Regresores](regresores.md#el-veredicto-depende-de-las-ventanas)). Queda decidir si
-  `compare_models` ofrece esa combinación como opción, y cambiar lo que muestra la demo:
-  el tamaño de la mejora con un intervalo dice más que una etiqueta.
+- **Juntar la evidencia de varios establecimientos.** El veredicto de un establecimiento
+  sale de 36 ventanas y es una señal débil: `compare_models` ya muestra el tamaño del
+  cambio con su intervalo y puede combinar las posiciones de las ventanas (`positions`),
+  pero con un solo establecimiento el intervalo es ancho (ver
+  [Regresores](regresores.md#el-veredicto-depende-de-las-ventanas)). Lo que sostiene cada
+  conclusión es que el efecto se repite en muchos establecimientos, y eso hoy se cuenta a
+  mano en `experiments/`. Falta una función que compare dos modelos en varios
+  establecimientos a la vez y entregue el efecto conjunto con su intervalo, y que la demo
+  la use para el resumen de los 40 con más atenciones.
 - **Un ensamble mejor.** Ensamble pronostica por defecto porque rindió más que elegir un
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
   probar otros miembros (TBATS) o pesos sacados del backtest, siempre frente a la mediana

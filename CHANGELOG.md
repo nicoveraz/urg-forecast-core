@@ -7,6 +7,21 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Agregado
+
+- **`compare_models` y `urg-forecast comparar` muestran el tamaño del cambio con su
+  intervalo.** Junto al veredicto entregan un intervalo de 95 % de confianza para el cambio
+  mediano de la pérdida por ventana (`Comparison.interval()`, columnas `ic_bajo` e
+  `ic_alto` de `summary()`, y el texto de `text()`). Es el espejo de la prueba de signos:
+  deja fuera el cero exactamente cuando el veredicto es `mejora` o `empeora`. La demo lo
+  muestra en cada tarjeta de la sección de regresores.
+- **Un veredicto que no depende de la semana en que se corre:** `positions` en
+  `compare_models` y `compare_many`, `--posiciones` en `urg-forecast comparar`. Repite la
+  comparación corriendo las ventanas 1, 2... semanas hacia atrás y combina los resultados
+  (dos veces la mediana de los valores p). Tarda tantas veces más como posiciones.
+- `median_interval` en `urgencias_core.eval.compare`: intervalo de confianza de una
+  mediana, sin suponer una distribución.
+
 ## [0.7.0] - 2026-12-08
 
 El modelo por defecto cambia: Ensamble usa los feriados y las vacaciones escolares de la

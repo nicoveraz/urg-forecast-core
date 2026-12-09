@@ -471,15 +471,23 @@ SECTIONS = [
                 "compare_models",
                 "¿El candidato le gana a la base de forma consistente? Ajusta ambos en las "
                 "mismas ventanas (36 de 4 semanas por defecto), cuenta en cuántas gana, aplica "
-                "una prueba de signos y separa invierno del resto. Es `urg-forecast comparar`.",
+                "una prueba de signos, da un intervalo de confianza para el tamaño del cambio "
+                "y separa invierno del resto. Es `urg-forecast comparar`.",
                 params=[
                     ("history", "serie semanal"),
                     ("base, candidate", "pares `(nombre, fábrica)`"),
                     ("horizon_weeks, origins, step", "ventanas (4, 36, 4)"),
                     ("metric", 'qué se compara en cada ventana (por defecto `"qloss_80"`)'),
+                    (
+                        "positions",
+                        "cuántas posiciones de las ventanas se combinan (1 a `step`). Con 1, "
+                        "el veredicto de un establecimiento puede cambiar de una semana a otra; "
+                        "con `step` no, y tarda esas veces más",
+                    ),
                 ],
                 returns="`Comparison`: `verdict` (`mejora`, `empeora`, `sin diferencia "
-                "clara`), `text()`, `summary()`, `windows`.",
+                "clara`), `interval()` (intervalo de 95 % del cambio mediano), `text()`, "
+                "`summary()`, `windows`.",
                 example=(
                     "from urgencias_core import compare_models\n"
                     "from urgencias_core.models.harmonic import HarmonicRegression\n\n"

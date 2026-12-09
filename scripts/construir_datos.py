@@ -396,6 +396,7 @@ def compare_one(code: str, out_dir: str, cache_dir: str, region: str = "") -> di
                     "pierde": int(r["pierde"]),
                     "p": float(round(r["p"], 3)),
                     "mediana": _pct(r["cambio_mediano"]),
+                    "ic": [_pct(r["ic_bajo"]), _pct(r["ic_alto"])],
                     "total": _pct(r["cambio_total"]),
                 }
                 for part, r in s.iterrows()
