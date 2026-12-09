@@ -67,6 +67,8 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         <div>
           <h2 id="nombre"></h2>
           <p id="detalle" class="detalle"></p>
+          <div class="regs series" id="series" role="group" aria-label="Serie de atenciones" hidden></div>
+          <p id="serie-nota" class="detalle" hidden></p>
         </div>
       </header>
       <nav class="niveles" id="niveles" aria-label="Secciones, de lo más simple a lo más detallado"></nav>
@@ -508,6 +510,7 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
   }
   #demo .regs button[aria-pressed="true"] { background: var(--reg-color); border-color: var(--reg-color); color: var(--sl-color-black); }
   #demo .regs button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #demo .series { --reg-color: var(--sl-color-accent-high); margin-top: 0.75rem; }
   #demo .regs-ayuda { font-size: var(--sl-text-sm); margin-left: 0.25rem; }
   #demo .regs-texto { font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); margin: 0.5rem 0 0; }
   #demo .ley.base { height: 0; border-top: 2px dashed var(--sl-color-gray-2); }
@@ -560,8 +563,12 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
 </style>
 
 <script>
-  type Entry = { c: string; n: string; t: string; r: string; k: string; s: string; ok: boolean; motivo?: string; m?: string; u?: string };
+  type Entry = {
+    c: string; n: string; t: string; r: string; k: string; s: string; ok: boolean; motivo?: string; m?: string; u?: string;
+    x?: string[]; // series by cause or age that also have a forecast (data from 2026-12 on)
+  };
   type Detail = Entry & {
+    serie?: string; // absent: the total of attendances
     historia: [string, number][];
     pronostico: [string, number, number, number][];
     // p50, p90, p95, media and wis: backtest score of each --criterio (data from 2026-11 on)
@@ -626,6 +633,19 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
   };
   const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+  // The series the demo can show: --serie value -> [button, what it counts].
+  const TOTAL = "total";
+  const SERIES: Record<string, [string, string]> = {
+    [TOTAL]: ["Todas las atenciones", "todas las atenciones de urgencia"],
+    respiratorias: ["Causas respiratorias", "las atenciones por causas del sistema respiratorio (CIE-10 J00-J98)"],
+    pediatricas: ["Menores de 15 años", "las atenciones de menores de 15 años, por cualquier causa"],
+  };
+  // "#24-105" or "#24-105/respiratorias"
+  const fromHash = () => {
+    const [code, serie] = decodeURIComponent(location.hash.slice(1)).split("/");
+    return { code, serie: serie && SERIES[serie] ? serie : TOTAL };
+  };
+
   let entries: Entry[] = [];
   let current: Detail | null = null;
   let horizon = 26;
@@ -652,9 +672,9 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
       selTipo.add(new Option(t, t));
     for (const r of [...new Set(entries.map((e) => e.r).filter(Boolean))].sort())
       selRegion.add(new Option(r.replace(/^De(l)? /, ""), r));
-    const wanted = decodeURIComponent(location.hash.slice(1)) || "24-105";
-    const first = entries.find((e) => e.c === wanted && e.ok) || entries.find((e) => e.ok);
-    if (first) select(first);
+    const wanted = fromHash();
+    const first = entries.find((e) => e.c === (wanted.code || "24-105") && e.ok) || entries.find((e) => e.ok);
+    if (first) select(first, wanted.serie);
     try {
       const r = await fetch(BASE + "regresor.json");
       if (r.ok) reg = (await r.json()) as Reg;
@@ -698,7 +718,7 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
       li.addEventListener("pointerdown", (ev) => ev.preventDefault());
       li.addEventListener("mousedown", (ev) => ev.preventDefault());
       li.addEventListener("click", () => {
-        if (e.ok) select(e);
+        if (e.ok) select(e, current?.serie); // keep the series, if this one has it
       });
       list.append(li);
     });
@@ -712,16 +732,17 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     q.setAttribute("aria-expanded", "false");
   }
 
-  async function select(e: Entry) {
+  async function select(e: Entry, wanted: string = TOTAL) {
     closeList();
     q.value = e.n;
+    const serie = e.x?.includes(wanted) ? wanted : TOTAL; // not every establishment has every series
     try {
-      history.replaceState(null, "", "#" + e.c);
+      history.replaceState(null, "", "#" + e.c + (serie === TOTAL ? "" : "/" + serie));
     } catch {
       /* some embedded viewers forbid URL changes; the link just won't update */
     }
     try {
-      const r = await fetch(BASE + e.c + ".json");
+      const r = await fetch(BASE + (serie === TOTAL ? "" : serie + "/") + e.c + ".json");
       if (!r.ok) throw new Error(String(r.status));
       current = (await r.json()) as Detail;
     } catch (err) {
@@ -739,6 +760,7 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     $("detalle").textContent = [d.t, d.k, d.r?.replace(/^De(l)? /, "Región de "), d.s, `código ${d.c}`]
       .filter(Boolean)
       .join(" · ");
+    renderSeries(d);
     const fc = d.pronostico.slice(0, horizon);
     const next4 = fc.slice(0, 4);
     const sum = (i: number) => next4.reduce((a, r) => a + (r[i] as number), 0);
@@ -785,8 +807,10 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     const install = fromGit
       ? `pip install "git+https://github.com/nicoveraz/urg-forecast-core"`
       : `pip install ${version ? `urg-forecast-core==${version}` : "urg-forecast-core"}`;
+    const serieFlag = d.serie ? ` --serie ${d.serie}` : "";
     $("cmd").textContent =
-      `${install} && urg-forecast analizar ${d.c} && urg-forecast pronosticar ${d.c} -H ${HORIZON_CALC}` +
+      `${install} && urg-forecast analizar ${d.c}${serieFlag} && urg-forecast pronosticar ${d.c} -H ${HORIZON_CALC}` +
+      serieFlag +
       (flag ? ` --criterio ${flag}` : "");
     $("repro-texto").textContent =
       `Esta página se calculó con ${version ? `urg-forecast-core ${version}` : "urg-forecast-core"} y los datos DEIS ` +
@@ -803,7 +827,7 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
       "from urgencias_core import load_deis, run_forecast, weekly_series",
       "from urgencias_core.analysis.report import analysis_text",
       "",
-      `df = load_deis(["${d.c}"])`,
+      `df = load_deis(["${d.c}"]${d.serie ? `, serie="${d.serie}"` : ""})`,
       `semanal = weekly_series(df, "${d.c}")`,
       `print(analysis_text(semanal, "${d.n.replace(/"/g, "'")}", "${d.c}"))`,
       `res = run_forecast(semanal, ${HORIZON_CALC})`,
@@ -812,11 +836,44 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     ].join("\n");
     drawChart(d, fc, svg, tooltip, null);
     renderAnalysis(d);
-    $("externa").hidden = !(d.regresores?.["Armónico"] || reg);
-    renderRegToggles(d, fc);
-    if (activeReg) drawChart(d, fc, svgReg, tooltipReg, activeReg);
-    renderRegressor(d);
+    // the regressor example was measured on the total of attendances only
+    $("externa").hidden = !!d.serie || !(d.regresores?.["Armónico"] || reg);
+    if (!d.serie) {
+      renderRegToggles(d, fc);
+      if (activeReg) drawChart(d, fc, svgReg, tooltipReg, activeReg);
+      renderRegressor(d);
+    }
     renderNav();
+  }
+
+  // Buttons to switch between the total and the series this establishment has.
+  function renderSeries(d: Detail) {
+    const box = $("series");
+    const note = $("serie-nota");
+    const entry = entries.find((e) => e.c === d.c);
+    const extra = (entry?.x ?? []).filter((s) => SERIES[s]);
+    box.hidden = !extra.length;
+    box.innerHTML = "";
+    const now = d.serie ?? TOTAL;
+    if (extra.length) {
+      const label = document.createElement("span");
+      label.className = "regs-label";
+      label.textContent = "Serie";
+      box.append(label);
+      for (const s of [TOTAL, ...extra]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = SERIES[s][0];
+        b.setAttribute("aria-pressed", String(s === now));
+        b.addEventListener("click", () => s !== now && select(entry!, s));
+        box.append(b);
+      }
+    }
+    note.hidden = now === TOTAL;
+    note.textContent = now === TOTAL
+      ? ""
+      : `Todo lo de abajo cuenta solo ${SERIES[now]?.[1] ?? now}. La comparación con información externa ` +
+        "se hizo con el total de atenciones y no se muestra aquí.";
   }
 
   // One button per visible section, numbered like the headings (CSS counters).
@@ -1783,7 +1840,7 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
       list.querySelector(`#op-${active}`)?.scrollIntoView({ block: "nearest" });
     } else if (ev.key === "Enter") {
       const e = shown[active] ?? shown.find((x) => x.ok);
-      if (e?.ok) select(e);
+      if (e?.ok) select(e, current?.serie);
     } else if (ev.key === "Escape") {
       closeList();
     }
@@ -1815,8 +1872,9 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     resizeTimer = window.setTimeout(() => current && render(), 150);
   });
   window.addEventListener("hashchange", () => {
-    const e = entries.find((x) => x.c === decodeURIComponent(location.hash.slice(1)) && x.ok);
-    if (e && e.c !== current?.c) select(e);
+    const wanted = fromHash();
+    const e = entries.find((x) => x.c === wanted.code && x.ok);
+    if (e && (e.c !== current?.c || wanted.serie !== (current?.serie ?? TOTAL))) select(e, wanted.serie);
   });
 
   init();

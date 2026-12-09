@@ -21,6 +21,13 @@ API puede cambiar entre versiones menores).
   (dos veces la mediana de los valores p). Tarda tantas veces más como posiciones.
 - `median_interval` en `urgencias_core.eval.compare`: intervalo de confianza de una
   mediana, sin suponer una distribución.
+- **La demo muestra también las atenciones respiratorias y las de menores de 15 años.**
+  Bajo el nombre del establecimiento hay un selector de serie; el análisis, el pronóstico,
+  el backtest y los comandos para reproducirlo (`--serie`) cambian con él, y el enlace
+  guarda la serie (`#24-105/respiratorias`). Aparece en los establecimientos con al menos
+  10 atenciones semanales en esa serie. La comparación con información externa sigue
+  siendo solo del total. El flujo semanal calcula tres pronósticos por establecimiento y
+  reparte ese paso en ocho trabajos en vez de cuatro.
 
 ## [0.7.0] - 2026-12-08
 
