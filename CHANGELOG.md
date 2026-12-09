@@ -29,7 +29,8 @@ API puede cambiar entre versiones menores).
   las semanas ya observadas de las ventanas sin terminar, tampoco rinde, y corregir el
   nivel con el error de las últimas 16 semanas es lo peor de lo probado (+15,7 % de
   pérdida P80 en hospitales). La razón: el error de una ventana es de nivel y no anticipa
-  el de la siguiente (correlación +0,02). Sin cambios en `run_forecast`.
+  el de la siguiente (correlación +0,02). Lo mismo en una muestra de 145 establecimientos
+  de toda la red. Sin cambios en `run_forecast`.
 
 ## [0.8.0] - 2026-12-08
 

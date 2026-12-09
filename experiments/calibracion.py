@@ -234,7 +234,7 @@ def summary(res: pd.DataFrame) -> str:
     per_code = res.groupby(["code", "drop"])["origin"].nunique().groupby("code").sum()
     lines = [
         f"{res['code'].nunique()} establecimientos, {per_code.median():.0f} ventanas de prueba "
-        f"cada uno (posiciones: {sorted(res['drop'].unique())})"
+        f"cada uno (posiciones: {sorted(int(d) for d in res['drop'].unique())})"
     ]
     for metric in ("qloss_80", "wis", "mae"):
         per = res.groupby(["code", "method"])[metric].mean().unstack("method")

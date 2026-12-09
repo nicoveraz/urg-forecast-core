@@ -220,45 +220,51 @@ que terminaron antes de la que se evalúa. Cada celda compara con no calibrar.
 
 **En la red completa, los intervalos de Ensamble cumplen.** En los 604 establecimientos de
 la demo (tres ventanas de 26 semanas en cada uno, datos al 7 de diciembre de 2026) lo real
-quedó bajo el P80 en el 80,4 % de las semanas. En la medición de arriba, sin calibrar:
+quedó bajo el P80 en el 80,4 % de las semanas. En la medición de arriba, sin calibrar, y
+en una muestra aparte de 145 establecimientos de toda la red (hospitales, SAPU, SUR y
+SAR tomados al azar):
 
-| Lo real quedó bajo el | Hospitales | SAPU y SUR |
-|---|---|---|
-| P20 | 16,8 % | 16,5 % |
-| P50 | 50,1 % | 49,5 % |
-| P80 | 81,8 % | 82,2 % |
-| P95 | 94,4 % | 95,0 % |
-| P80, semanas 1 a 4 del pronóstico | 80,4 % | 81,2 % |
-| P80, semanas 5 a 13 | 80,8 % | 81,0 % |
-| P80, semanas 14 a 24 | 83,0 % | 83,6 % |
+| Lo real quedó bajo el | Hospitales | SAPU y SUR | Muestra de la red |
+|---|---|---|---|
+| P20 | 16,8 % | 16,5 % | 16,5 % |
+| P50 | 50,1 % | 49,5 % | 49,7 % |
+| P80 | 81,8 % | 82,2 % | 82,9 % |
+| P95 | 94,4 % | 95,0 % | 95,4 % |
+| P80, semanas 1 a 4 del pronóstico | 80,4 % | 81,2 % | 81,2 % |
+| P80, semanas 5 a 13 | 80,8 % | 81,0 % | 81,9 % |
+| P80, semanas 14 a 24 | 83,0 % | 83,6 % | 84,4 % |
 
 **En un establecimiento y con tres ventanas, el resultado se mueve mucho.** El error de
 una ventana es sobre todo de nivel: la demanda quedó más alta o más baja que lo
 pronosticado, y eso afecta a todas sus semanas a la vez (del error semanal, el 24 % de la
-varianza en hospitales y el 51 % en SAPU y SUR es común a la ventana). Si las semanas
+varianza en hospitales, el 51 % en SAPU y SUR y el 44 % en la muestra de la red es
+común a la ventana). Si las semanas
 fueran independientes, casi ninguna ventana tendría menos de la mitad de sus semanas bajo
 el P80. Pasa en el 9 % de las ventanas de hospitales y en el 6 % de las de SAPU y SUR, y
 en el 27 % y el 20 % todas las semanas quedan bajo el P80. Con tres ventanas, el backtest
-muestra menos de 65 % en el 15 % de los casos en hospitales y en el 12 % en SAPU y SUR;
-en la demo, en 72 de los 604 establecimientos.
+muestra menos de 65 % en el 15 % de los casos en hospitales, en el 12 % en SAPU y SUR
+y en el 11 % en la muestra de la red; en la demo, en 72 de los 604 establecimientos.
 
 **Y ese resultado no dice qué va a pasar con el pronóstico siguiente.** Para cada
 pronóstico de la medición se miraron las tres ventanas que habían terminado en esa fecha,
 como las vería `run_forecast`:
 
-| | Hospitales | SAPU y SUR |
-|---|---|---|
-| Correlación entre las semanas bajo el P80 del backtest y las del pronóstico siguiente | +0,11 | +0,13 |
-| Correlación entre el error de nivel de una ventana y el de la que terminó justo antes | +0,02 | +0,05 |
-| Tras un backtest corto (menos de 65 %), semanas del pronóstico siguiente bajo el P80 | 80 % | 73 % |
-| Tras los demás | 84 % | 84 % |
-| Ensanchar tras un backtest corto: cambio de la pérdida P80 | +22,7 % | +33,6 % |
-| Establecimientos donde ensanchar ahí rinde más / menos | 3 / 15 | 5 / 17 |
+| | Hospitales | SAPU y SUR | Muestra de la red |
+|---|---|---|---|
+| Correlación entre las semanas bajo el P80 del backtest y las del pronóstico siguiente | +0,11 | +0,13 | +0,13 |
+| Correlación entre el error de nivel de una ventana y el de la que terminó justo antes | +0,02 | +0,05 | +0,04 |
+| Tras un backtest corto (menos de 65 %), semanas del pronóstico siguiente bajo el P80 | 80 % | 73 % | 78 % |
+| Tras los demás | 84 % | 84 % | 85 % |
+| Ensanchar tras un backtest corto: cambio de la pérdida P80 | +22,7 % | +33,6 % | +26,3 % |
+| Establecimientos donde ensanchar ahí rinde más / menos | 3 / 15 | 5 / 17 | 12 / 49 |
 
 Después de un backtest corto, el pronóstico siguiente queda casi tan bien cubierto como
 cualquier otro, y ensanchar las bandas en ese caso, que era lo que el resumen sugería, es
-donde más daño hace. Por eso ninguna calibración con los errores del propio
-establecimiento rinde: no hay nada estable que aprender de ellos. Lo que falla en una
+donde más daño hace. En la muestra de la red las calibraciones se ordenan igual que
+arriba: corregir el nivel con el error reciente sube la pérdida P80 un 13,2 % (peor en
+116 de 145), ensanchar con las semanas recientes un 4,9 %, y solo el factor común la
+baja, un 2,0 % (mejor en 85, peor en 60). Por eso ninguna calibración con los errores
+del propio establecimiento rinde: no hay nada estable que aprender de ellos. Lo que falla en una
 ventana corta es el nivel, y anticipar un cambio de nivel es tarea del modelo, no de la
 calibración.
 
