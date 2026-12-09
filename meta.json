@@ -1,0 +1,24 @@
+{
+  "generado": "2026-12-09T01:59:21+00:00",
+  "anios_deis": [
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "ultima_fecha": "2026-12-07",
+  "establecimientos": 716,
+  "filas": 1333297,
+  "series": [
+    "respiratorias",
+    "circulatorias",
+    "traumatismos",
+    "transito",
+    "pediatricas",
+    "respiratorias_pediatricas",
+    "mayores"
+  ],
+  "fuente": "DEIS MINSAL, Atenciones de Urgencia (datos abiertos)"
+}
