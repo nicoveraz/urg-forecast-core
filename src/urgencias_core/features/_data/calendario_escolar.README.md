@@ -32,8 +32,9 @@ está vacío, o el año es anterior a la tabla, usa la ventana aproximada (12 al
 - **2022.** El receso de 14 regiones se adelantó y se extendió a tres semanas por los virus
   respiratorios, con un anuncio del 14 de junio para partir el 30. Ese año el receso no se
   conocía de antemano. Aysén y Magallanes mantuvieron su calendario.
-- **Antofagasta.** El receso se fija por establecimiento. Las filas de 2025 y 2026 son las
-  fechas de la mayoría; la de 2024 quedó vacía porque no se pudo confirmar.
+- **Antofagasta.** En 2024 la resolución fijó un receso común para toda la región: 24 de
+  junio al 5 de julio. Desde 2025 el receso se fija por establecimiento y las filas usan
+  las fechas de la mayoría.
 - **Arica y Parinacota y Antofagasta, 2023.** Las resoluciones dan regreso el 17 de julio,
   pero hay comunicados y prensa que hablan de regreso el 24.
 - **2027.** Los estudiantes vuelven un miércoles: el lunes y el martes posteriores al
