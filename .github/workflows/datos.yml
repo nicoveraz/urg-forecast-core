@@ -181,6 +181,7 @@ jobs:
             echo "Datos hasta el $(jq -r .ultima_fecha salida/meta.json)."
             echo "Establecimientos con pronóstico: $(jq '[.establecimientos[] | select(.ok)] | length' salida/demo/indice.json) de $(jq '.establecimientos | length' salida/demo/indice.json)."
             echo "Con serie respiratoria: $(jq '[.establecimientos[] | select(.x // [] | index("respiratorias"))] | length' salida/demo/indice.json); con serie de menores de 15 años: $(jq '[.establecimientos[] | select(.x // [] | index("pediatricas"))] | length' salida/demo/indice.json)."
+            echo "Lo real quedó bajo el P80 en $(jq -r '.cobertura | if . then "\(.semanas[0] * 1000 / .semanas[1] | round / 10) % de las semanas de los backtests; \(.cortos) de \(.establecimientos) establecimientos bajo 65 %" else "(sin backtests)" end' salida/demo/indice.json)."
             if [ -f salida/demo/regresor.json ]; then
               echo "Ejemplo de regresores: $(jq '.establecimientos | length' salida/demo/regresor.json) establecimientos."
             else
