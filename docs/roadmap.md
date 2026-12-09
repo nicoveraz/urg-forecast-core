@@ -55,15 +55,15 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   calculado cada semana en el flujo de datos y publicado con la copia, y una calibración
   que reaccione al cambio de nivel reciente (los errores de las últimas semanas, no de
   ventanas de hace meses).
-- **Juntar la evidencia de varios establecimientos.** El veredicto de un establecimiento
-  sale de 36 ventanas y es una señal débil: `compare_models` ya muestra el tamaño del
-  cambio con su intervalo y puede combinar las posiciones de las ventanas (`positions`),
-  pero con un solo establecimiento el intervalo es ancho (ver
-  [Regresores](regresores.md#el-veredicto-depende-de-las-ventanas)). Lo que sostiene cada
-  conclusión es que el efecto se repite en muchos establecimientos, y eso hoy se cuenta a
-  mano en `experiments/`. Falta una función que compare dos modelos en varios
-  establecimientos a la vez y entregue el efecto conjunto con su intervalo, y que la demo
-  la use para el resumen de los 40 con más atenciones.
+- **Afinar la comparación en varios establecimientos.** `compare_establishments`
+  (`urg-forecast comparar` con varios códigos) lee juntos los establecimientos: en cuántos
+  rinde más el candidato, el cambio mediano con su intervalo y un veredicto conjunto (ver
+  [Regresores](regresores.md#el-veredicto-depende-de-las-ventanas)); la demo lo usa para
+  el resumen de los 40 con más atenciones y los estudios de `experiments/`, para sus
+  tablas. Queda una prueba que tome en cuenta que los establecimientos comparten las
+  semanas (por ejemplo, contando fechas en vez de establecimientos) y correr los
+  establecimientos en paralelo. **Primera contribución:** la opción de procesos en
+  paralelo.
 - **Un ensamble mejor.** Ensamble pronostica por defecto porque rindió más que elegir un
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
   probar otros miembros (TBATS) o pesos sacados del backtest, siempre frente a la mediana

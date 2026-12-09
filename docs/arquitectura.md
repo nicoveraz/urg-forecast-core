@@ -43,7 +43,8 @@ Todo es un `DataFrame` de pandas: no hay clases de datos propias ni base de dato
 | ¿Cómo se muestra? | `report.py`, `cli.py` | resultado → tablas, CSV, PNG; comandos en español |
 
 Las funciones de uso común se importan directo: `from urgencias_core import load_deis,
-weekly_series, run_forecast, backtest, compare_models, default_models`; las de análisis,
+weekly_series, run_forecast, backtest, compare_models, compare_establishments,
+default_models`; las de análisis,
 desde `urgencias_core.analysis`.
 
 `experiments/model_comparison.py` es el estudio detrás de
@@ -93,12 +94,14 @@ rama `datos` cada semana, sin bloquear el resto si falla, y su atribución en
 `MODEL_INFO` (`models/registry.py`), una sección en [`modelos.md`](modelos.md), su fuente en
 [`referencias.md`](referencias.md) y una prueba
 que revise la forma de la salida. Antes de proponerlo como modelo por defecto, compáralo con
-`urg-forecast comparar` en varios establecimientos. Ejemplo: `examples/03_modelo_propio.py`.
+`urg-forecast comparar` en varios establecimientos (con varios códigos entrega el resumen
+conjunto). Ejemplo: `examples/03_modelo_propio.py`.
 
 **Un regresor.** Una función en `regressors.py` que devuelva un `Regressor` (su tabla, sus
 columnas, el atraso de publicación y si el futuro se conoce) y su nombre en
 `available_regressors()`. Para probarlo: `HarmonicExogenous.from_regressor(regresor,
-lag_weeks=, future=)` y `compare_models` contra el Armónico en varios establecimientos. Si
+lag_weeks=, future=)` y `compare_establishments` contra el Armónico en varios
+establecimientos. Si
 gana, se registra como modelo (como `ArmónicoCalendario`). Documenta el resultado aunque
 sea negativo: también le sirve a quien venga después. Ejemplo:
 `examples/04_regresor_externo.py`; la explicación completa, en [Regresores](regresores.md).

@@ -105,7 +105,7 @@ Pronóstico con Ensamble: atenciones semanales
 | `urg-forecast analizar CODIGO [CODIGO ...]` | Describe la demanda: nivel y su cambio en el último año, el año típico (semanas más altas y más bajas frente al nivel de su año), las últimas semanas frente a las mismas del año anterior, un resumen por año y el día de la semana. Escribe `analisis.txt`, `analisis.png` y las tablas en CSV. |
 | `urg-forecast pronosticar CODIGO [CODIGO ...]` | Backtest + pronóstico para uno o más establecimientos. Códigos como `24-105` o `124105`. |
 | `urg-forecast modelos` | Lista los modelos disponibles y cuáles se comparan por defecto. |
-| `urg-forecast comparar CODIGO -m MODELO` | ¿Sirve un regresor o un modelo nuevo? Lo compara contra el Armónico (o `--base`) en muchas ventanas y dice si la diferencia es consistente o ruido. Ver [Agregar un regresor externo](#agregar-un-regresor-externo). |
+| `urg-forecast comparar CODIGO [CODIGO ...] -m MODELO` | ¿Sirve un regresor o un modelo nuevo? Lo compara contra el Armónico (o `--base`) en muchas ventanas y dice si la diferencia es consistente o ruido. Con varios códigos agrega el resumen del conjunto: en cuántos establecimientos rinde más y el cambio mediano con su intervalo. Ver [Agregar un regresor externo](#agregar-un-regresor-externo). |
 
 | Opción | Comandos | Significado |
 |---|---|---|
@@ -456,12 +456,29 @@ Desde la terminal, con un modelo incluido o uno propio (`archivo:Clase`):
 
 ```bash
 urg-forecast comparar 24-105 -m ArmonicoFluNetProy
+urg-forecast comparar 24-105 24-115 09-100 -m ArmonicoFluNetProy   # varios, leídos juntos
 ```
 
-El veredicto es `mejora`, `empeora` o `sin diferencia clara`, por establecimiento. Si
-pruebas muchos, cerca de uno de cada veinte saldrá distinto de "sin diferencia" por azar:
-un regresor útil mejora en muchos, no en unos pocos. El ejemplo completo, con FluNet y el
-calendario, está en `examples/04_regresor_externo.py`.
+El veredicto es `mejora`, `empeora` o `sin diferencia clara`, por establecimiento, y con
+36 ventanas es una señal débil. Si pruebas muchos, cerca de uno de cada veinte saldrá
+distinto de "sin diferencia" por azar: un regresor útil mejora en muchos, no en unos
+pocos. Para leerlos juntos, `compare_establishments` (o `comparar` con varios códigos)
+dice en cuántos rinde más el candidato y cuánto cambia la pérdida en el establecimiento
+mediano, con su intervalo:
+
+```python
+from urgencias_core import compare_establishments
+
+conjunto = compare_establishments(
+    {"24-105": semanal, "24-115": otra_semanal},   # una serie semanal por establecimiento
+    ("Armónico", HarmonicRegression), ("ConTemp", con_temp),
+)
+print(conjunto.text())       # en cuántos rinde más, cambio mediano, intervalo y veredicto
+conjunto.establishments      # una fila por establecimiento
+```
+
+El ejemplo completo, con FluNet y el calendario, está en
+`examples/04_regresor_externo.py`.
 
 ### Pedirle a una IA que lo extienda
 

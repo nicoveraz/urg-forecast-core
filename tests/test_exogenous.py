@@ -180,6 +180,87 @@ def test_median_interval_mirrors_the_sign_test() -> None:
         assert rejects == (high < 0 or low > 0)
 
 
+def test_pooled_stats_counts_each_establishment_once() -> None:
+    from urgencias_core.eval.compare import median_interval, pooled_stats
+
+    changes = [-0.08, -0.05, -0.04, -0.03, -0.02, -0.01, 0.01, 0.02, np.nan, 0.0]
+    s = pooled_stats(changes)
+    assert (s["establecimientos"], s["mejor"], s["peor"]) == (9, 6, 2)  # nan out, 0 a tie
+    assert s["p"] == pytest.approx(sign_test(6, 8))
+    assert s["cambio_mediano"] == pytest.approx(-0.02)
+    assert (s["ic_bajo"], s["ic_alto"]) == median_interval(changes)
+    assert s["veredicto"] == "sin diferencia clara"
+    assert pooled_stats([-0.05] * 9 + [0.01])["veredicto"] == "mejora"
+    assert pooled_stats([0.05] * 9 + [-0.01])["veredicto"] == "empeora"
+    empty = pooled_stats([])
+    assert empty["establecimientos"] == 0 and np.isnan(empty["cambio_mediano"])
+
+
+def test_compare_establishments_reads_several_together() -> None:
+    from urgencias_core.eval.compare import (
+        compare_establishments,
+        pool_comparisons,
+        pooled_stats,
+    )
+
+    reg = _regressor()
+    with_x = lambda: HarmonicExogenous(reg, ["x"], lag_weeks=4)  # noqa: E731
+    histories = {}
+    for i in range(6):
+        h = _history(reg, lag=4, beta=300)
+        h["count"] = h["count"] * (1 + i) + np.random.default_rng(i).normal(0, 5, N)
+        histories[f"e{i}"] = h
+    histories["corta"] = histories["e0"].iloc[:60]  # no window fits: left out
+    args = dict(horizon_weeks=4, origins=8, step=4, min_train_weeks=104)
+    pooled = compare_establishments(
+        histories,
+        ("Armónico", HarmonicRegression),
+        ("ConX", {k: with_x for k in histories}),  # a factory per establishment
+        **args,
+    )
+    assert pooled.n == 6 and "corta" not in pooled.comparisons
+    table = pooled.establishments
+    assert list(table.index) == [f"e{i}" for i in range(6)]
+    assert (table["ventanas"] == 8).all() and (table["cambio"] < 0).all()
+    # each establishment counts once, with the change of its loss over all its windows
+    one = compare_models(
+        histories["e3"], ("Armónico", HarmonicRegression), ("ConX", with_x), **args
+    )
+    w = one.windows
+    assert table.loc["e3", "cambio"] == pytest.approx(w["candidate"].sum() / w["base"].sum() - 1)
+    assert table.loc["e3", "veredicto"] == one.verdict
+    s = pooled.summary()
+    assert list(s.index) == ["todas", "invierno", "resto"]
+    todas = pooled_stats(table["cambio"])
+    assert {k: s.loc["todas", k] for k in todas} == todas
+    assert (s.loc["todas", "mejor"], s.loc["todas", "peor"]) == (6, 0)
+    assert pooled.verdict == "mejora" and pooled.interval()[1] < 0
+    # the total weighs the establishments by their loss
+    base = sum(c.windows["base"].mean() for c in pooled.comparisons.values())
+    cand = sum(c.windows["candidate"].mean() for c in pooled.comparisons.values())
+    assert s.loc["todas", "cambio_total"] == pytest.approx(cand / base - 1)
+    assert "en 6 establecimientos" in pooled.text() and "Veredicto: mejora" in pooled.text()
+
+    again = pool_comparisons(pooled.comparisons)
+    pd.testing.assert_frame_equal(again.summary(), s)
+    other = compare_models(
+        histories["e1"], ("Armónico", HarmonicRegression), ("Otro", with_x), **args
+    )
+    with pytest.raises(ValueError, match="differ"):
+        pool_comparisons({"e0": pooled.comparisons["e0"], "e1": other})
+    with pytest.raises(ValueError, match="no comparison"):
+        compare_establishments(
+            {"corta": histories["corta"]},
+            ("Armónico", HarmonicRegression),
+            ("ConX", with_x),
+            **args,
+        )
+    with pytest.raises(ValueError, match="no factory"):
+        compare_establishments(
+            histories, ("Armónico", HarmonicRegression), ("ConX", {"e0": with_x}), **args
+        )
+
+
 def test_comparison_reports_an_interval_and_combines_positions() -> None:
     reg = _regressor()
     hist = _history(reg, lag=4, beta=300)

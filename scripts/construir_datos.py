@@ -487,6 +487,31 @@ def drop_parts(salida: Path, stem: str) -> None:
         path.unlink()
 
 
+def pooled_block(results: list[dict]) -> dict:
+    """Per candidate, the establishments read together (``pooled_stats``): in how many it
+    does better, the median change with its interval and the joint verdict; for all the
+    windows, the winter ones and the rest. Each establishment counts once, with the
+    change of its loss over its windows."""
+    from urgencias_core.eval.compare import pooled_stats
+
+    out: dict = {}
+    for cand in REG_CANDIDATES:
+        out[cand] = {}
+        for part in ("todas", "invierno", "resto"):
+            changes = [r["candidatos"].get(cand, {}).get(part, {}).get("total") for r in results]
+            s = pooled_stats([c / 100 for c in changes if c is not None])
+            out[cand][part] = {
+                "n": s["establecimientos"],
+                "mejor": s["mejor"],
+                "peor": s["peor"],
+                "p": float(round(s["p"], 3)),
+                "mediana": _pct(s["cambio_mediano"]),
+                "ic": [_pct(s["ic_bajo"]), _pct(s["ic_alto"])],
+                "veredicto": s["veredicto"],
+            }
+    return out
+
+
 def regressor_payload(salida: Path, results: list[dict]) -> dict:
     """``demo/regresor.json``: FluNet positivity, its projection and the comparisons."""
     from urgencias_core.data.flunet import FLUNET_FILE, weekly_positivity
@@ -511,6 +536,7 @@ def regressor_payload(salida: Path, results: list[dict]) -> dict:
             [str(t.date()), _round(100 * proj["flu"][t]), _round(100 * proj["rsv"][t])]
             for t in proj["flu"].index
         ],
+        "red": pooled_block(results),
         "establecimientos": sorted(results, key=lambda r: -r["vol"]),
     }
 

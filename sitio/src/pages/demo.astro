@@ -207,6 +207,9 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         <section id="regresor" hidden>
           <h4>¿Mejora de verdad?</h4>
           <div id="reg-propio"></div>
+          <h4 id="reg-red-titulo" hidden>¿Y en los demás establecimientos?</h4>
+          <p id="reg-red-intro" class="detalle" hidden></p>
+          <div class="tabla"><table id="reg-red-tabla" hidden></table></div>
           <p id="reg-red" class="detalle"></p>
           <div id="btr" hidden>
             <h4>Por qué un intervalo más angosto o más bajo puede ser peor</h4>
@@ -554,6 +557,8 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
   #demo .veredicto .cod { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); font-family: var(--sl-font-mono); }
   #demo .veredicto .m { font-weight: 600; color: var(--sl-color-white); }
   #demo .veredicto .v { display: inline-block; margin: 0.35rem 0; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: var(--sl-text-sm); font-weight: 600; }
+  #demo #reg-red-tabla td { white-space: nowrap; }
+  #demo #reg-red-tabla .v { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: var(--sl-text-sm); font-weight: 600; white-space: nowrap; }
   #demo .v.mejora { background: color-mix(in srgb, var(--sl-color-green) 22%, transparent); color: var(--sl-color-green-high); }
   #demo .v.empeora { background: color-mix(in srgb, var(--sl-color-red) 22%, transparent); color: var(--sl-color-red-high); }
   #demo .v.neutro { background: var(--sl-color-gray-6); color: var(--sl-color-gray-2); }
@@ -602,9 +607,15 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
   // demo/regresor/<code>.json: every backtest window, what happened and each model's P50 and P80
   type BtWindow = { origen: string; semanas: string[]; real: number[]; modelos: Record<string, [number[], number[]] | null> };
   type BtDetail = { c: string; n: string; ventanas: BtWindow[] };
+  // the establishments read together: each one counts once (pooled_stats in the package)
+  type RegPooled = {
+    n: number; mejor: number; peor: number; p: number; mediana: number | null;
+    ic: [number | null, number | null]; veredicto: string;
+  };
   type Reg = {
     base: string; candidatos: string[]; horizonte: number; ventanas: number; paso: number; flunet_hasta: string;
     positividad: [string, number, number][]; proyeccion: [string, number, number][]; establecimientos: RegEntry[];
+    red?: Record<string, { todas: RegPooled; invierno: RegPooled; resto: RegPooled }>; // absent in data published before it was added
   };
   let reg: Reg | null = null;
   let meta: { ultima_fecha: string; version?: string } | null = null;
@@ -1237,16 +1248,84 @@ print(cmp.text())           # gana/pierde, prueba de signos y veredicto</code></
     }
     if (mine?.resumen) loadBacktest(mine);
     else $("btr").hidden = true;
-    const tally = reg.candidatos.map((m) => {
-      const v = reg!.establecimientos.map((e) => e.candidatos[m]?.veredicto);
-      const k = (x: string) => v.filter((y) => y === x).length;
-      return `${m}: mejora en ${k("mejora")}, empeora en ${k("empeora")}, sin diferencia clara en ${k("sin diferencia clara")}`;
-    });
+    renderPooled(reg);
+  }
+
+  // The establishments read together: what holds a conclusion is that the effect repeats.
+  function renderPooled(r: Reg) {
+    const total = r.establecimientos.length;
+    const table = $("reg-red-tabla") as HTMLTableElement;
+    const withTable = !!r.red;
+    for (const id of ["reg-red-titulo", "reg-red-intro"]) $(id).hidden = !withTable;
+    table.hidden = !withTable;
+    const tally = (m: string) => {
+      const v = r.establecimientos.map((e) => e.candidatos[m]?.veredicto);
+      return (x: string) => v.filter((y) => y === x).length;
+    };
+    if (!r.red) {
+      const lines = r.candidatos.map((m) => {
+        const k = tally(m);
+        return `${m}: mejora en ${k("mejora")}, empeora en ${k("empeora")}, sin diferencia clara en ${k("sin diferencia clara")}`;
+      });
+      $("reg-red").textContent =
+        `En los ${total} establecimientos con más atenciones. ${lines.join("; ")}. ` +
+        `Con tantos establecimientos, cerca de uno de cada veinte sale "mejora" o "empeora" solo por azar: ` +
+        `un regresor útil debería mejorar en muchos, no en unos pocos. Estos conteos cambian de una semana a otra, ` +
+        `porque las ventanas se corren con cada semana nueva; el tamaño de la mejora, mucho menos.`;
+      return;
+    }
+    $("reg-red-intro").textContent =
+      `El veredicto de un establecimiento es una señal débil. Lo que sostiene una conclusión es que el efecto se repita: ` +
+      `la misma comparación en los ${total} establecimientos con más atenciones, donde cada uno cuenta una vez, ` +
+      `con el cambio de su pérdida P80 sumada en todas sus ventanas. La tabla dice en cuántos baja la pérdida y en ` +
+      `cuántos sube, y cuánto cambia en el establecimiento mediano.`;
+    table.innerHTML = "";
+    const head = document.createElement("thead");
+    head.innerHTML =
+      "<tr><th>Regresor</th><th>Baja / sube</th><th>Cambio mediano</th>" +
+      "<th>Intervalo de 95&nbsp;%</th><th>En invierno</th><th>Conjunto</th></tr>";
+    const body = document.createElement("tbody");
+    for (const m of r.candidatos) {
+      const s = r.red[m];
+      if (!s) continue;
+      const row = document.createElement("tr");
+      const cells = [
+        REG_SHORT[m] ?? m,
+        `${s.todas.mejor} / ${s.todas.peor}`,
+        pct(s.todas.mediana),
+        s.todas.ic[0] == null || s.todas.ic[1] == null ? "–" : `${pct(s.todas.ic[0])} a ${pct(s.todas.ic[1])}`,
+        pct(s.invierno.mediana),
+        s.todas.veredicto,
+      ];
+      cells.forEach((text, i) => {
+        const cell = document.createElement(i === 0 ? "th" : "td");
+        if (i === 0) cell.scope = "row";
+        if (i === cells.length - 1) {
+          const badge = document.createElement("span");
+          badge.className = `v ${VEREDICTO[text] ?? "neutro"}`;
+          badge.textContent = text;
+          cell.append(badge);
+        } else cell.textContent = text;
+        row.append(cell);
+      });
+      body.append(row);
+    }
+    table.append(head, body);
+    // the candidate that does better in most establishments shows it best: many improve, few get the label
+    const first = r.candidatos
+      .filter((m) => r.red?.[m])
+      .sort((a, b) => r.red![b].todas.mejor - r.red![a].todas.mejor)[0];
     $("reg-red").textContent =
-      `En los ${reg.establecimientos.length} establecimientos con más atenciones. ${tally.join("; ")}. ` +
-      `Con tantos establecimientos, cerca de uno de cada veinte sale "mejora" o "empeora" solo por azar: ` +
-      `un regresor útil debería mejorar en muchos, no en unos pocos. Estos conteos cambian de una semana a otra, ` +
-      `porque las ventanas se corren con cada semana nueva; el tamaño de la mejora, mucho menos.`;
+      `El veredicto conjunto es una prueba de signos entre establecimientos: «mejora» o «empeora» si el reparto ` +
+      `difícilmente es azar (p bajo 0,05). El intervalo es el del cambio del establecimiento mediano; si incluye el cero, ` +
+      `no hay diferencia clara. Los establecimientos comparten las semanas, así que un brote que los afecta a todos ` +
+      `hace la prueba algo optimista.` +
+      (first
+        ? ` El veredicto de cada establecimiento dice menos: con ${REG_SHORT[first] ?? first} la pérdida baja en ` +
+          `${r.red[first].todas.mejor} de ${r.red[first].todas.n}, pero por separado solo ${tally(first)("mejora")} ` +
+          `salen «mejora», y ese conteo cambia de una semana a otra.`
+        : "") +
+      ` Para repetirlo con otros establecimientos: urg-forecast comparar CÓDIGO CÓDIGO… -m MODELO.`;
   }
 
   // --- Why a narrower band can be worse: the regressor backtest, week by week ---
