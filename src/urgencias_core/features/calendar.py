@@ -12,8 +12,9 @@ Sources
   region and year, transcribed from the calendars the Ministry of Education (MINEDUC)
   and its regional offices publish (``_data/calendario_escolar.csv``, see
   :func:`school_calendar`). The winter break moves by weeks from one year and one region
-  to another, so a fixed window does not work. Years or regions missing from the table
-  fall back to fixed approximate windows.
+  to another, so a fixed window does not work. A year after the table repeats the dates
+  of the region's last year in it, moved a whole number of weeks; a year before the
+  table, or an empty cell, falls back to fixed approximate windows.
 - Semana Musical de Frutillar: https://semanamusicaldefrutillar.cl (first
   ~10 days of February each year; exact dates vary).
 """
@@ -145,6 +146,11 @@ def school_calendar() -> pd.DataFrame:
     winter break the days from ``sin_estudiantes_desde`` (or ``inicio_invierno``) to the day
     before ``regreso_clases`` (or ``termino_invierno``), and falls back to the approximate
     window when the break itself is empty.
+
+    The table ends at the last year MINEDUC has published. For later years
+    :func:`calendar_features` repeats each region's last year, the same weeks of the year:
+    forecasts that reach an unpublished year lose little with it, and a lot with the
+    fixed windows (``experiments/calendario_conocido.py``).
     """
     return _school_table().copy()
 
@@ -158,6 +164,23 @@ def _school_dates() -> dict[tuple[str, int], dict[str, date | None]]:
             c: None if pd.isna(v) else v.date() for c, v in dates.items()
         }
     return out
+
+
+def _dates_of(region: str | None, year: int) -> dict[str, date | None]:
+    """The school dates of ``region`` in ``year``; empty when there are none.
+
+    A year after the region's last one in the table gets that year's dates moved a whole
+    number of weeks (52 for the next year), which keeps the weekdays: breaks start within
+    a few days of the same date every year, far closer than the fixed windows.
+    """
+    table = _school_dates()
+    if region is None or (region, year) in table:
+        return table.get((region, year), {})
+    last = max((y for r, y in table if r == region), default=None)
+    if last is None or year < last:
+        return {}
+    shift = timedelta(weeks=round((year - last) * 365.25 / 7))
+    return {k: v + shift if v else None for k, v in table[(region, last)].items()}
 
 
 def _config_region(cfg: CalendarConfig) -> str | None:
@@ -314,13 +337,15 @@ def _is_school_holiday(d: date, region: str | None = None) -> bool:
     - Summer break: after the last day of classes and before the first one.
     - Fiestas Patrias break: Sep 17 - Sep 20.
 
-    Where the table has no date (``region=None``, a year outside it, an empty cell), fixed
-    approximate windows are used: winter Jul 12 - Jul 26, summer Dec 20 - Feb 28.
+    A year after the table uses the dates of the region's last year in it, moved to the
+    same weeks (:func:`_dates_of`). Where there is still no date (``region=None``, a year
+    before the table, an empty cell), fixed approximate windows are used: winter Jul 12 -
+    Jul 26, summer Dec 20 - Feb 28.
     """
     md = (d.month, d.day)
     if (9, 17) <= md <= (9, 20):
         return True
-    known = _school_dates().get((region, d.year), {}) if region else {}
+    known = _dates_of(region, d.year)
     if known.get("inicio_invierno") and known.get("termino_invierno"):
         start = known.get("sin_estudiantes_desde") or known["inicio_invierno"]
         back = known.get("regreso_clases") or known["termino_invierno"] + timedelta(days=1)

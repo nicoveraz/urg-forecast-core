@@ -7,8 +7,43 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+El modelo por defecto cambia: los tres miembros de Ensamble usan el calendario, así que
+los pronósticos de todos los establecimientos cambian.
+
+### Cambiado
+
+- **Ensamble lleva el calendario en sus tres miembros.** Es la mediana de
+  `AutoARIMACalendario`, `ArmónicoCalendario` y `MSTLCalendario`; antes solo el armónico
+  conocía los feriados y las vacaciones escolares de la región. La pérdida P80 de Ensamble
+  baja cerca de un 4 % más en hospitales (mejor en 31 de 39 a 26 semanas y en 37 de 40 a
+  4), en SAPU y SUR (44 de 56) y en menores de 15 años (28 de 36), con la misma cobertura;
+  en las atenciones respiratorias y en las demás series por causa no cambia, y en la de
+  65 años y más queda hasta un 0,9 % peor (`docs/regresores.md`). En tres
+  establecimientos de prueba el valor central de una semana cambió entre −8 % y +3 %, y el
+  total de 26 semanas entre −0,3 % y −2,2 %. AutoARIMA y MSTL sin calendario se siguen
+  midiendo en el backtest, que ahora muestra ocho modelos y tarda entre lo mismo y un
+  50 % más por establecimiento; `ENSEMBLE_MEMBERS` y `REGIONAL_MODELS` cambian con ellos.
+- **Los años posteriores a la tabla de fechas escolares repiten las del último año**, en
+  las mismas semanas, en vez de usar ventanas fijas (receso del 12 al 26 de julio). Con la
+  tabla atrasada un año, `ArmónicoCalendario` conserva así cerca de dos tercios de su
+  mejora; con las ventanas fijas la perdía casi toda (`docs/regresores.md`).
+  Hoy no cambia ningún pronóstico, porque la tabla llega a 2027.
+
 ### Agregado
 
+- **`AutoARIMACalendario` y `MSTLCalendario`**, modelos por defecto, y
+  **`RegressorAdjusted`** (`models/exogenous.py`), que le da regresores a cualquier modelo
+  que no los acepta: estima su efecto con la regresión de `HarmonicExogenous`, lo resta de
+  la historia y lo suma al pronóstico. `HarmonicExogenous` gana `fit_regression()` y
+  `effect()`.
+- **Mediciones nuevas**, con sus experimentos: el calendario en AutoARIMA y MSTL
+  (`experiments/calendario_miembros.py`); cuánto se pierde cuando las fechas escolares de
+  un año todavía no se publican (`experiments/calendario_conocido.py`); combinar o elegir
+  con el Ensamble nuevo, en el total y en las siete series por causa o edad
+  (`experiments/combinar_vs_elegir.py --calendario`): Ensamble rinde igual o más que elegir
+  en todas; y calibraciones que también angostan (`experiments/calibracion.py`): ninguna
+  estimada con un solo establecimiento rinde más que no calibrar. Las tablas están en
+  `docs/modelos.md` y `docs/regresores.md`.
 - **`compare_models` y `urg-forecast comparar` muestran el tamaño del cambio con su
   intervalo.** Junto al veredicto entregan un intervalo de 95 % de confianza para el cambio
   mediano de la pérdida por ventana (`Comparison.interval()`, columnas `ic_bajo` e

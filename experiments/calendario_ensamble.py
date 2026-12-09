@@ -61,33 +61,21 @@ PAIRS = (  # (base, candidate)
 METRICS = ("qloss_80", "wis", *(f"qloss_80_{s}" for s in SEGMENTS))
 
 
-def one(args: tuple[str, str, str, str, int, int]) -> pd.DataFrame:
-    """Per window and model: the scores of the whole window and the P80 loss by segment."""
-    code, region, cache, serie, length, step = args
-    warnings.filterwarnings("ignore")
+def load_weekly(code: str, cache: str, serie: str) -> pd.DataFrame | None:
+    """The weekly series of an establishment since 2022; ``None`` with almost no activity."""
     from urgencias_core.data.mirror import mirror_rows
     from urgencias_core.data.series import COVID_EXCLUDE_YEARS, weekly_series
-    from urgencias_core.eval.backtest import backtest
-    from urgencias_core.eval.metrics import WIS_QUANTILES, quantile_loss, score
-    from urgencias_core.features.calendar import school_region
-    from urgencias_core.models.ensemble import MedianEnsemble
-    from urgencias_core.models.registry import available_models
 
     df = mirror_rows({code}, cache_dir=cache, base_url="", max_age_hours=1e9, serie=serie)
     df = df[(df["year"] >= 2022) & ~df["year"].isin(COVID_EXCLUDE_YEARS)]
     weekly = weekly_series(df, code)
-    if weekly["count"].tail(52).median() < MIN_MEDIAN_WEEKLY:
-        return pd.DataFrame()
-    every = available_models(school_region(region) if region else None)
-    names = ("AutoARIMA", "Armónico", "MSTL", "ArmónicoFeriados", "ArmónicoCalendario")
-    models = {m: every[m] for m in names}
-    for suffix, harmonic in (("", "Armónico"), ("Feriados", "ArmónicoFeriados")) + (
-        ("Calendario", "ArmónicoCalendario"),
-    ):
-        members = [harmonic if m == "Armónico" else m for m in MEMBERS]
-        # the same factories, so the backtest combines their predictions without refitting
-        models[f"Ensamble{suffix}"] = partial(MedianEnsemble, {m: models[m] for m in members})
-    run = backtest(weekly, models, length, WINDOWS, step, quantiles=WIS_QUANTILES)
+    return None if weekly["count"].tail(52).median() < MIN_MEDIAN_WEEKLY else weekly
+
+
+def window_rows(code: str, run) -> pd.DataFrame:
+    """Per window and model: the scores of the whole window and the P80 loss by segment."""
+    from urgencias_core.eval.metrics import WIS_QUANTILES, quantile_loss, score
+
     rows = []
     for w in run.windows:
         y = w.actual["count"].to_numpy(dtype=float)
@@ -103,6 +91,32 @@ def one(args: tuple[str, str, str, str, int, int]) -> pd.DataFrame:
                 )
             rows.append(row)
     return pd.DataFrame(rows)
+
+
+def one(args: tuple[str, str, str, str, int, int]) -> pd.DataFrame:
+    """The backtest of one establishment: the default models and the Armónico variants."""
+    code, region, cache, serie, length, step = args
+    warnings.filterwarnings("ignore")
+    from urgencias_core.eval.backtest import backtest
+    from urgencias_core.eval.metrics import WIS_QUANTILES
+    from urgencias_core.features.calendar import school_region
+    from urgencias_core.models.ensemble import MedianEnsemble
+    from urgencias_core.models.registry import available_models
+
+    weekly = load_weekly(code, cache, serie)
+    if weekly is None:
+        return pd.DataFrame()
+    every = available_models(school_region(region) if region else None)
+    names = ("AutoARIMA", "Armónico", "MSTL", "ArmónicoFeriados", "ArmónicoCalendario")
+    models = {m: every[m] for m in names}
+    for suffix, harmonic in (("", "Armónico"), ("Feriados", "ArmónicoFeriados")) + (
+        ("Calendario", "ArmónicoCalendario"),
+    ):
+        members = [harmonic if m == "Armónico" else m for m in MEMBERS]
+        # the same factories, so the backtest combines their predictions without refitting
+        models[f"Ensamble{suffix}"] = partial(MedianEnsemble, {m: models[m] for m in members})
+    run = backtest(weekly, models, length, WINDOWS, step, quantiles=WIS_QUANTILES)
+    return window_rows(code, run)
 
 
 def busiest(espejo: str, top: int) -> list[str]:
@@ -125,11 +139,11 @@ def sample(espejo: str, types: list[str], n: int, seed: int) -> list[str]:
     return full["codigo"].sort_values().sample(min(n, len(full)), random_state=seed).tolist()
 
 
-def summary(res: pd.DataFrame, title: str) -> tuple[str, pd.DataFrame]:
+def summary(res: pd.DataFrame, title: str, pairs=PAIRS) -> tuple[str, pd.DataFrame]:
     """Each pair, per metric: the change of the candidate over the establishments."""
     lines = [title]
     rows = []
-    for base, cand in PAIRS:
+    for base, cand in pairs:
         both = res[res["model"].isin((base, cand))]
         paired = both.groupby(["code", "origin"])["model"].transform("nunique") == 2
         per = both[paired].groupby(["code", "model"])[list(METRICS)].mean()
@@ -158,10 +172,12 @@ def summary(res: pd.DataFrame, title: str) -> tuple[str, pd.DataFrame]:
     return "\n".join(lines), pd.DataFrame(rows)
 
 
-def main() -> int:
+def main(one=one, pairs=PAIRS, doc: str = __doc__) -> int:
+    """The command line, shared with the experiments that reuse this design with other
+    models (``one``) and comparisons (``pairs``)."""
     from urgencias_core.data.mirror import MIRROR_SERIES, TOTAL_SERIES
 
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=doc.splitlines()[0])
     ap.add_argument("--espejo", required=True, help="carpeta con diario.parquet")
     ap.add_argument("--out", type=Path, default=Path("resultados_calendario_ensamble"))
     ap.add_argument("--top", type=int, default=40, help="hospitales con más atenciones")
@@ -201,7 +217,7 @@ def main() -> int:
         f"{args.horizonte} semanas cada {args.paso}; {per.median():.0f} por establecimiento, "
         f"orígenes del {res['origin'].min():%Y-%m-%d} al {res['origin'].max():%Y-%m-%d}"
     )
-    text, table = summary(res, title)
+    text, table = summary(res, title, pairs)
     table.to_csv(args.out / "comparaciones.csv", index=False)
     (args.out / "resumen.txt").write_text(text + "\n", encoding="utf-8")
     print(text)

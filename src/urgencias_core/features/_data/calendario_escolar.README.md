@@ -23,8 +23,9 @@ anterior. La columna `fuente` enlaza el documento de cada fila.
 
 Una celda vacía es una fecha que no se pudo confirmar. `calendar_features` cuenta como
 receso de invierno desde `sin_estudiantes_desde` (o `inicio_invierno`) hasta el día
-anterior a `regreso_clases` (o `termino_invierno`). Si el receso está vacío, o el año o la
-región no están en la tabla, usa la ventana aproximada (12 al 26 de julio).
+anterior a `regreso_clases` (o `termino_invierno`). Un año posterior a la tabla repite las
+fechas del último año de la región, corridas un número entero de semanas. Si el receso
+está vacío, o el año es anterior a la tabla, usa la ventana aproximada (12 al 26 de julio).
 
 ## Lo que conviene saber
 

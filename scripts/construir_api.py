@@ -277,7 +277,7 @@ SECTIONS = [
                 "run_forecast",
                 "Cada modelo pronostica semanas pasadas que ya se conocen (ventanas tan "
                 "largas como el horizonte, hasta 26 semanas) y se pronostica con Ensamble, "
-                "la mediana de AutoARIMA, ArmónicoCalendario y MSTL, reajustado con toda la "
+                "la mediana de AutoARIMA, Armónico y MSTL con calendario, reajustado con toda la "
                 "historia: en 40 hospitales rindió más que elegir el mejor modelo de cada uno. Los "
                 "demás quedan en `backtest` como referencia. `select_by` elige en cambio el "
                 "mejor según un criterio, y con `calibrate=True` las bandas se ensanchan "
@@ -551,6 +551,33 @@ SECTIONS = [
                     'print(m.regressor_path(HorizonSpec(grain="W-MON", length=3)))\n'
                     'cmp = compare_models(semanal, ("Armónico", HarmonicRegression),\n'
                     '                     ("Feriados", feriados), origins=8)\n'
+                    "print(cmp.verdict)"
+                ),
+            ),
+            Entry(
+                "regressor_adjusted",
+                "urgencias_core.models.exogenous:RegressorAdjusted.from_regressor",
+                "RegressorAdjusted.from_regressor",
+                "Le da un regresor a un modelo que no los acepta: estima el efecto con la "
+                "regresión de `HarmonicExogenous`, lo resta de la historia, ajusta el modelo "
+                "sobre lo que queda y suma el efecto al pronóstico, igual en todos los "
+                "cuantiles. Pensado para variables que se conocen de antemano, como el "
+                "calendario: así son `AutoARIMACalendario` y `MSTLCalendario`, miembros de "
+                "Ensamble.",
+                params=[
+                    ("inner", "fábrica del modelo (se crea uno nuevo en cada ajuste)"),
+                    ("regressor", "un `Regressor`"),
+                    ("columns", "subconjunto de columnas (por defecto todas)"),
+                    ("lag_weeks, future", "como en `HarmonicExogenous.from_regressor`"),
+                ],
+                returns="un modelo que cumple el contrato `Forecaster`.",
+                example=(
+                    "from urgencias_core.models.baselines import SeasonalNaiveBaseline\n"
+                    "from urgencias_core.models.exogenous import RegressorAdjusted\n\n"
+                    "con_calendario = lambda: RegressorAdjusted.from_regressor(\n"
+                    "    SeasonalNaiveBaseline, cal)\n"
+                    'cmp = compare_models(semanal, ("SeasonalNaive", SeasonalNaiveBaseline),\n'
+                    '                     ("ConCalendario", con_calendario), origins=8)\n'
                     "print(cmp.verdict)"
                 ),
             ),

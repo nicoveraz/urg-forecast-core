@@ -14,11 +14,14 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   `scripts/construir_datos.py`). Falta decidir si se agregan otras a la copia (salud
   mental, causas respiratorias específicas como influenza o neumonía). Cada serie nueva es una línea en
   `MIRROR_SERIES` (`data/mirror.py`), por `IdCausa` y columnas de edad.
-- **Medir los modelos en las otras series.** Ensamble se eligió con el total de atenciones
-  y ya se confirmó en las atenciones respiratorias y en las de menores de 15 años (ver
-  [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta repetirlo en las demás series
-  (circulatorias, traumatismos, tránsito, 65 años y más) y en establecimientos pequeños,
-  donde las series por causa tienen pocas atenciones por semana.
+- **Medir los modelos en las series de establecimientos pequeños.** Ensamble se eligió
+  con el total de atenciones y ya se midió en las siete series por causa o edad de los
+  hospitales con más atenciones: rinde igual o más que elegir en todas (ver
+  [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta repetirlo en SAPU, SUR y
+  hospitales pequeños, donde las series por causa tienen pocas atenciones por semana, y
+  decidir si en las series sin efecto de las vacaciones escolares (65 años y más,
+  circulatorias) conviene un Ensamble sin calendario en AutoARIMA y MSTL: hoy queda hasta
+  un 0,9 % peor en 65 años y más.
 - **Historia anterior a la pandemia.** La copia semanal parte en 2021 y 2020–2021 se
   excluyen, así que los modelos entrenan con unos cuatro años y medio. Más temporadas darían
   backtests más confiables y un año típico más estable. Los archivos DEIS 2017–2019 vienen
@@ -44,8 +47,14 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   de Puerto Montt, a noviembre de 2026, cubrió el 38 % de las semanas del backtest).
   `eval/calibration.py` ensancha las bandas con un solo factor para todo el horizonte, pero
   en 40 hospitales empeoró la pérdida P80 en la mayoría, así que quedó desactivado por
-  defecto (ver [Calibrar los intervalos](modelos.md#calibrar-los-intervalos)). Falta una calibración que también
-  angoste, por horizonte o conformal, y que rinda mejor que no calibrar.
+  defecto (ver [Calibrar los intervalos](modelos.md#calibrar-los-intervalos)). En
+  diciembre de 2026 se probó dejar que también angoste, un factor por tramo del horizonte,
+  más ventanas y mover el cuantil entero: con las ventanas de un solo establecimiento
+  ninguna rinde más que no calibrar. Solo ayudó, poco, un factor común a todos los
+  establecimientos (−2 % de pérdida P80 en hospitales). Queda por probar ese factor
+  calculado cada semana en el flujo de datos y publicado con la copia, y una calibración
+  que reaccione al cambio de nivel reciente (los errores de las últimas semanas, no de
+  ventanas de hace meses).
 - **Juntar la evidencia de varios establecimientos.** El veredicto de un establecimiento
   sale de 36 ventanas y es una señal débil: `compare_models` ya muestra el tamaño del
   cambio con su intervalo y puede combinar las posiciones de las ventanas (`positions`),
@@ -59,15 +68,15 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   modelo por establecimiento (ver [Combinar o elegir](modelos.md#combinar-o-elegir)). Falta
   probar otros miembros (TBATS) o pesos sacados del backtest, siempre frente a la mediana
   simple de los tres actuales.
-- **El calendario en los otros miembros de Ensamble.** Desde diciembre de 2026 el miembro
-  armónico de Ensamble es `ArmónicoCalendario`, con los feriados y las vacaciones
-  escolares de la región: Ensamble bajó la pérdida P80 un 1,6 % en los hospitales, un
-  0,9 % en SAPU y SUR y un 3,0 % en menores de 15 años, sin cambiar la cobertura (ver
-  [Regresores](regresores.md#a-26-semanas-en-ensamble-en-sapu-y-sur-y-por-serie)).
-  AutoARIMA y MSTL siguen sin saber del calendario; falta probar dárselo. También falta
-  repetir la comparación entre combinar y elegir con el Ensamble nuevo, y decidir qué se
-  hace con el segundo semestre, cuando un pronóstico de 26 semanas pasa al año siguiente
-  y sus fechas escolares todavía no se publican (hoy se usan ventanas aproximadas).
+- **Afinar el calendario en AutoARIMA y MSTL.** Los tres miembros de Ensamble conocen los
+  feriados y las vacaciones escolares de la región: el armónico en su regresión, y
+  AutoARIMA y MSTL con un ajuste que resta el efecto del calendario de la historia y lo
+  suma al pronóstico (ver
+  [Regresores](regresores.md#el-calendario-en-autoarima-y-mstl)). Ensamble bajó la pérdida
+  P80 cerca de un 4 % más. Queda por probar: estimar el efecto dentro del ARIMA
+  (regresores en el propio modelo) en vez de restarlo antes, porque `AutoARIMACalendario`
+  empeora en uno de cada tres hospitales aunque mejore en la mediana; y medir con las
+  fechas conocidas a la fecha del pronóstico, que solo se hizo para el miembro armónico.
 - **Granularidad diaria.** Todo es semanal. Pasar a diario exige revisar el rezago con que
   el DEIS completa cada día.
 
@@ -87,7 +96,9 @@ conocer todo el paquete. Dónde va cada cosa está en [Arquitectura](arquitectur
   con su comparación documentada, aunque el resultado sea negativo.
 - **Mantener y afinar el calendario escolar.** Las fechas oficiales por región cubren
   2022-2027 (`features/_data/calendario_escolar.csv`). Cada diciembre hay que agregar el año
-  siguiente desde las resoluciones que enlaza el Mineduc. Queda por confirmar el receso de
+  siguiente desde las resoluciones que enlaza el Mineduc; mientras no esté, ese año repite
+  las fechas del último, con lo que se conserva cerca de dos tercios de la mejora (ver
+  [Regresores](regresores.md#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)). Queda por confirmar el receso de
   Antofagasta en 2024 (se fija por establecimiento), agregar los años anteriores a 2022 si
   se suma historia, y separar el receso de invierno del verano, que hoy comparten una sola
   variable. **Primera contribución:** las 16 filas de un año nuevo, con su fuente.

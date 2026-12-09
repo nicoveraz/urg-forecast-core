@@ -1,9 +1,9 @@
 # Modelos
 
-`urg-forecast` trae once modelos. Por defecto pronostica **Ensamble**, la mediana de
-AutoARIMA, ArmónicoCalendario y MSTL, y mide en el mismo backtest, como referencia,
-SeasonalNaive, AutoARIMA, Armónico, ArmónicoCalendario y MSTL. Los otros cinco están para
-experimentar y se activan con `-m`.
+`urg-forecast` trae trece modelos. Por defecto pronostica **Ensamble**, la mediana de
+AutoARIMACalendario, ArmónicoCalendario y MSTLCalendario, y mide en el mismo backtest, como
+referencia, esos tres, los mismos sin calendario (AutoARIMA, Armónico y MSTL) y
+SeasonalNaive. Los otros cinco están para experimentar y se activan con `-m`.
 Todos son aproximaciones iniciales: ninguno está ajustado a un establecimiento en
 particular.
 
@@ -101,12 +101,59 @@ Por eso Ensamble pronostica por defecto. Elegir sigue disponible con `--criterio
 `select_by` en `run_forecast`), por ejemplo si tu criterio es otro que la pérdida P80.
 
 Todo lo anterior se midió con el Ensamble de entonces, la mediana de AutoARIMA, el
-Armónico solo y MSTL. Desde diciembre de 2026 el miembro armónico es `ArmónicoCalendario`,
-que suma los feriados y las vacaciones escolares: frente al Ensamble anterior, la pérdida
-P80 baja entre un 0,9 % y un 3,0 % según el grupo de establecimientos y la serie, con la
-misma cobertura (ver [ArmónicoCalendario](#armónicocalendario) y
-[Regresores](regresores.md#a-26-semanas-en-ensamble-en-sapu-y-sur-y-por-serie)). La
-comparación con elegir no se repitió con el Ensamble nuevo.
+Armónico y MSTL sin calendario.
+
+**Con el calendario en sus tres miembros, la ventaja sobre elegir es mayor.** Desde
+diciembre de 2026 Ensamble es la mediana de `AutoARIMACalendario`, `ArmónicoCalendario` y
+`MSTLCalendario` (ver [Regresores](regresores.md#el-calendario-en-autoarima-y-mstl)). La
+medición se repitió con él (`--calendario`, copia al 6 de diciembre, las ocho posiciones
+para el total y cuatro para las series). Elegir puede quedarse con cualquiera de los siete
+modelos que se miden por defecto, también con los tres que llevan calendario.
+
+| Serie | Ensamble frente a elegir, pérdida P80 | Hospitales mejor | WIS | Hospitales mejor | Frente al Ensamble sin calendario, pérdida P80 | Frente a `ArmónicoCalendario` solo, pérdida P80 |
+|---|---|---|---|---|---|---|
+| Total (39 hospitales) | −3,3 % a −9,5 % | 23 a 30 | −8,6 % a −14,1 % | 34 | −3,3 % a −5,7 % | −1,4 % a −4,3 % |
+| Menores de 15 años (36) | −0,7 % a −9,9 % | 19 a 29 | −5,3 % a −8,9 % | 28 a 32 | −5,0 % a −7,8 % | +5,0 % a −1,1 % |
+| Atenciones respiratorias (39) | +0,5 % a −3,7 % | 16 a 24 | −6,7 % a −10,5 % | 29 a 33 | −0,1 % a −1,1 % | +4,8 % a +3,0 % |
+
+- **En el total, Ensamble gana en las ocho posiciones**, a elegir y a cada uno de los
+  siete modelos. El mejor por separado es `ArmónicoCalendario`, y Ensamble lo supera en
+  22 a 27 hospitales de 39. Frente al Ensamble de la 0.7.0, con el calendario solo en el
+  armónico, la pérdida P80 baja entre un 1,1 % y un 3,6 %.
+- **Elegir mejoró, porque ahora tiene mejores modelos entre los que elegir, y aun así
+  rinde menos.** Se queda con `ArmónicoCalendario` en un tercio de los casos y con
+  SeasonalNaive en el 13 a 15 %. Lo real queda bajo su P80 el 80 a 81 % de las semanas;
+  bajo el de Ensamble, el 83 a 85 %.
+- **En menores de 15 años y en las atenciones respiratorias, `ArmónicoCalendario` solo
+  rinde tanto o más que Ensamble en pérdida P80**, pero con bandas más estrechas de lo que
+  prometen: lo real queda bajo su P80 el 75 a 76 % de las semanas en menores de 15 años
+  (Ensamble, 81 a 82 %) y el 80 a 81 % en las respiratorias (Ensamble, 84 a 85 %). En WIS,
+  que mide toda la distribución, van a la par (entre +2,2 % y −3,0 %). Ensamble sigue
+  ganando a elegir en WIS en las dos series y en todas las posiciones.
+
+**En las demás series Ensamble también rinde igual o más que elegir.** La misma medición
+en las otras cinco series de la copia semanal, en cuatro posiciones, con los hospitales
+que tienen al menos 10 atenciones semanales en cada una:
+
+| Serie | Hospitales | Ensamble frente a elegir, pérdida P80 | Hospitales mejor | WIS | Hospitales mejor | Frente al Ensamble de la 0.7.0, pérdida P80 | Hospitales mejor |
+|---|---|---|---|---|---|---|---|
+| Traumatismos y envenenamientos | 37 | −8,4 % a −10,3 % | 31 a 36 | −8,9 % a −11,9 % | 33 a 35 | −0,4 % a −2,3 % | 20 a 26 |
+| 65 años y más | 36 | −5,6 % a −7,6 % | 29 a 33 | −6,2 % a −8,6 % | 29 a 32 | +0,9 % a +0,2 % | 10 a 16 |
+| Respiratorias en menores de 15 años | 36 | −2,9 % a −6,1 % | 21 a 25 | −7,7 % a −11,9 % | 28 a 32 | +1,0 % a −1,2 % | 14 a 20 |
+| Circulatorias | 36 | 0,0 % a −2,9 % | 18 a 24 | −1,0 % a −3,8 % | 20 a 25 | +0,6 % a −0,2 % | 13 a 20 |
+| Accidentes del tránsito | 16 | −0,4 % a −1,8 % | 9 a 10 | 0,0 % a −3,0 % | 8 a 9 | +0,1 % a −0,3 % | 7 a 10 |
+
+- **Frente a elegir, Ensamble no pierde en ninguna serie.** La ventaja es grande en
+  traumatismos y en 65 años y más, y chica en circulatorias y en accidentes del tránsito,
+  que además solo 16 hospitales tienen en número suficiente.
+- **El calendario en los tres miembros ayuda donde pesan las vacaciones escolares**: el
+  total, los menores de 15 años y los traumatismos. En las demás series no cambia nada, y
+  en 65 años y más Ensamble queda apenas peor que el de la 0.7.0 (entre +0,2 % y +0,9 % de
+  pérdida P80, peor en 20 a 26 hospitales de 36).
+
+Por eso Ensamble sigue pronosticando por defecto en todas las series. Si lo que importa
+es solo el P80 de una serie de menores de 15 años o respiratoria, `-m ArmonicoCalendario`
+es una alternativa razonable, sabiendo que su P80 se queda corto más seguido.
 
 ### Calibrar los intervalos
 
@@ -121,8 +168,39 @@ Calibrar solo ayudó en las ventanas en que el modelo se quedó muy corto (lo re
 P80 en más de la mitad de las semanas, típicamente porque la demanda cambió de nivel): ahí
 bajó la pérdida un 9 %. Pero eso no se sabe de antemano. Por eso quedó desactivado por
 defecto: `--calibrar` (o `calibrate=True`) lo activa, y el resumen lo sugiere cuando el P80
-quedó bajo lo real en mucho más de 1 de cada 5 semanas del backtest. La
-[hoja de ruta](roadmap.md) propone una calibración que también angoste.
+quedó bajo lo real en mucho más de 1 de cada 5 semanas del backtest.
+
+**Una calibración que también angoste tampoco rinde, si se estima por establecimiento.**
+En diciembre de 2026 se probaron otras formas de usar los mismos errores, sobre los
+pronósticos del Ensamble actual (`experiments/calibracion.py`): 39 hospitales en cuatro
+posiciones de las ventanas y 56 SAPU y SUR en dos. Los factores salen siempre de ventanas
+que terminaron antes de la que se evalúa. Cada celda compara con no calibrar.
+
+| Calibración | Hospitales: pérdida P80 | Mejor / peor | Cobertura P80 | SAPU y SUR: pérdida P80 | Mejor / peor | Cobertura P80 |
+|---|---|---|---|---|---|---|
+| Ninguna (por defecto) | — | — | 82,3 % | — | — | 81,6 % |
+| Solo ensanchar, 3 ventanas (`--calibrar`) | +0,7 % | 6 / 26 | 85,0 % | +0,2 % | 9 / 33 | 84,5 % |
+| Ensanchar o angostar, 3 ventanas | +6,1 % | 12 / 27 | 73,8 % | +5,0 % | 18 / 38 | 72,3 % |
+| Lo mismo, con el factor a medio camino de 1 | −1,3 % | 21 / 18 | 78,5 % | −1,1 % | 34 / 22 | 77,8 % |
+| Ensanchar o angostar, 6 ventanas | +0,5 % | 18 / 21 | 77,2 % | +3,2 % | 23 / 33 | 74,8 % |
+| 6 ventanas, un factor por tramo del horizonte | +0,3 % | 18 / 21 | 77,0 % | +2,9 % | 23 / 33 | 74,2 % |
+| Mover el cuantil entero, 3 ventanas | +9,5 % | 11 / 28 | 72,5 % | +6,2 % | 15 / 41 | 71,9 % |
+| Un factor común a todos los establecimientos | −2,0 % | 30 / 9 | 80,3 % | −3,1 % | 34 / 22 | 78,3 % |
+
+- **Con 3 a 6 ventanas de un establecimiento, el factor es sobre todo ruido.** Dejar que
+  angoste las bandas las deja cortas (lo real bajo el P80 en el 72 a 77 % de las semanas)
+  y empeora la pérdida. Mover el cuantil entero, que además corrige un pronóstico que
+  viene bajo o alto, es lo que peor rinde. Aplicar solo la mitad del factor queda igual
+  que no calibrar (−1,3 % y −1,1 %, sin diferencia clara).
+- **Solo ayuda un factor común**, sacado de las ventanas de todos los establecimientos del
+  grupo: las bandas de Ensamble son algo anchas (el factor del P80 es 0,90 en los
+  hospitales, y 1,03 el del P95). La pérdida P80 baja un 2,0 % en los hospitales, mejor en
+  30 de 39. En SAPU y SUR no es claro: −3,1 % en la mediana, pero −0,5 % sumando todos, y
+  la cobertura baja a 78 %.
+- **No se implementó.** `run_forecast` ve un establecimiento a la vez, y un factor común
+  tendría que calcularse con muchos y repartirse con el paquete o con la copia semanal de
+  datos. Para una ganancia de un 2 % no lo vale por ahora; queda en la
+  [hoja de ruta](roadmap.md).
 
 ### Elegir el criterio
 
@@ -258,8 +336,8 @@ urg-forecast pronosticar 24-105 --ventanas 6
 
 ### Ensamble
 
-Ajusta AutoARIMA, ArmónicoCalendario y MSTL y toma la mediana de sus pronósticos,
-cuantil por cuantil. Es el que pronostica por defecto. Código en
+Ajusta AutoARIMACalendario, ArmónicoCalendario y MSTLCalendario y toma la mediana de sus
+pronósticos, cuantil por cuantil. Es el que pronostica por defecto. Código en
 `src/urgencias_core/models/ensemble.py`.
 
 - **Para qué sirve:** combinar modelos razonables reduce el error promedio, porque la
@@ -268,8 +346,12 @@ cuantil por cuantil. Es el que pronostica por defecto. Código en
   [Combinar o elegir](#combinar-o-elegir)).
 - **Costo:** el de los tres modelos juntos (unos pocos segundos). En el backtest no se
   ajustan de nuevo: se combinan los pronósticos que ya hicieron.
-- **Región:** a través de `ArmónicoCalendario`, usa el calendario escolar de la región
-  del establecimiento (ver [ArmónicoCalendario](#armónicocalendario)).
+- **Región:** sus tres miembros usan los feriados y el calendario escolar de la región
+  del establecimiento (ver [ArmónicoCalendario](#armónicocalendario) y
+  [AutoARIMACalendario y MSTLCalendario](#autoarimacalendario-y-mstlcalendario)).
+- **Miembros:** hasta la 0.6.1 eran AutoARIMA, Armónico y MSTL; en la 0.7.0 el armónico
+  pasó a llevar el calendario, y después los otros dos. Cada cambio se midió antes (ver
+  [Regresores](regresores.md#las-vacaciones-escolares-con-las-fechas-reales)).
 - **Para experimentar:** `MedianEnsemble` acepta cualquier conjunto de modelos. Pásalo
   como `partial(MedianEnsemble, miembros)`: si los miembros están en el mismo backtest,
   se combinan sus pronósticos en vez de ajustarlos dos veces.
@@ -333,10 +415,13 @@ semanas que se pronostican. Es el miembro armónico de Ensamble.
   conexión, o una serie propia sin región), se usa el calendario que comparte la mayoría
   de las regiones, que es el de la Región Metropolitana; la CLI lo avisa.
 - **Limitación:** la tabla de fechas oficiales cubre de 2022 a 2027 y se agrega un año
-  cada diciembre. Para las fechas fuera de la tabla se usan ventanas aproximadas (receso
-  de invierno del 12 al 26 de julio, verano del 20 de diciembre al 28 de febrero), con
-  las que las vacaciones no aportaban nada. El paquete avisa cuando la tabla quedó atrás:
-  la solución es actualizarlo. En las atenciones respiratorias ayuda poco.
+  cada diciembre. Los años posteriores repiten las fechas del último año de la tabla, en
+  las mismas semanas: con un año de atraso se conserva cerca de dos tercios de la mejora
+  (ver [Regresores](regresores.md#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)).
+  El paquete avisa cuando la tabla quedó atrás: la solución es actualizarlo. Para los
+  años anteriores a 2022 se usan ventanas aproximadas (receso de invierno del 12 al 26 de
+  julio, verano del 20 de diciembre al 28 de febrero), con las que las vacaciones no
+  aportaban nada. En las atenciones respiratorias ayuda poco.
 
 ### MSTL
 
@@ -345,6 +430,25 @@ ETS y le suma la estacionalidad.
 
 - **Para qué sirve:** robusto y muy rápido; buen desempeño general.
 - **Limitación:** necesita al menos dos años completos de historia.
+
+### AutoARIMACalendario y MSTLCalendario
+
+AutoARIMA y MSTL no aceptan regresores. Estos dos modelos les dan igual el calendario: el
+efecto de los feriados, los interferiados y las vacaciones escolares se estima con la
+regresión de `ArmónicoCalendario`, se resta de la historia, el modelo se ajusta sobre lo
+que queda y el efecto de las semanas que se pronostican se suma de vuelta, igual para
+todos los cuantiles. Son, con `ArmónicoCalendario`, los tres miembros de Ensamble. Código
+en `RegressorAdjusted` (`src/urgencias_core/models/exogenous.py`).
+
+- **Para qué sirven:** con el calendario en sus tres miembros, la pérdida P80 de Ensamble
+  baja cerca de un 4 % más en hospitales, en SAPU y SUR y en menores de 15 años, a 4 y a
+  26 semanas, con la misma cobertura. Detalle en
+  [Regresores](regresores.md#el-calendario-en-autoarima-y-mstl).
+- **Limitación:** `AutoARIMACalendario` es irregular por sí solo: mejora en la mayoría de
+  los establecimientos, pero en algunos empeora bastante, porque con otra serie de entrada
+  la búsqueda automática elige otro modelo. En las atenciones respiratorias no aportan.
+- **Para experimentar:** `RegressorAdjusted.from_regressor(modelo, regresor)` hace lo
+  mismo con cualquier modelo y cualquier regresor que se conozca de antemano.
 
 ## Modelos extra
 

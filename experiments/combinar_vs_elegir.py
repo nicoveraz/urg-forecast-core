@@ -4,15 +4,20 @@
 study (``ventanas_backtest.py``) found that this choice does no better than always using
 the Armónico. This script asks whether combining the models does better than choosing:
 ``Ensamble``, the median of AutoARIMA, Armónico and MSTL quantile by quantile (its
-members when the study was made; ``calendario_ensamble.py`` measures the school calendar
-in the Armónico's place, which is the default since then).
+members when the study was made).
+
+``--calendario`` repeats it with the default models after 0.7.0: AutoARIMA, the Armónico
+and MSTL with the calendar (holidays and the school calendar of each establishment's
+region) join the models to choose from, and ``Ensamble`` is their median. The earlier
+ensembles stay, to see them on the same windows: ``Ensamble070`` (only the Armónico with
+the calendar, the default of 0.7.0) and ``EnsambleSinCalendario``.
 
 For each establishment it runs one long rolling backtest (24-week windows every 8 weeks).
 At each test window it takes the 3 windows that end before it, as ``run_forecast`` would
 on that date, and compares on the test window, which none of them saw:
 
-- ``elegir``: the model with the lowest P80 loss on those windows among the four default
-  models (what ``run_forecast`` does today);
+- ``elegir``: the model with the lowest P80 loss on those windows among the single
+  models (what ``run_forecast`` did until 0.4, and does with ``select_by``);
 - ``elegir+Ensamble``: the same choice with ``Ensamble`` also competing;
 - each model used always, ``Ensamble`` included.
 
@@ -48,6 +53,13 @@ from ventanas_backtest import _weekly, busiest, sign_p
 LENGTH, STEP, K = 24, 8, 3  # the 3 windows before a test window are i+3, i+4, i+5
 BASE = ("SeasonalNaive", "AutoARIMA", "Armónico", "MSTL")
 MEMBERS = ("AutoARIMA", "Armónico", "MSTL")  # the ensemble of the study, without calendar
+# --calendario: the models with the calendar, and the ensembles built with them
+CALENDAR = ("AutoARIMACalendario", "ArmónicoCalendario", "MSTLCalendario")
+ENSEMBLES = {
+    "Ensamble": CALENDAR,  # the default ensemble after 0.7.0
+    "Ensamble070": ("AutoARIMA", "ArmónicoCalendario", "MSTL"),  # the default of 0.7.0
+    "EnsambleSinCalendario": MEMBERS,
+}
 METRICS = ("qloss_80", "wis", "covered")
 MIN_MEDIAN_WEEKLY = 10  # as the demo: skip series with almost no activity
 
@@ -60,9 +72,13 @@ def median_combine(preds: list[pd.DataFrame]) -> pd.DataFrame:
     return out
 
 
-def one(args: tuple[str, str, str, int]) -> pd.DataFrame:
-    """Per test window and arm: the model used and its raw and calibrated test scores."""
-    code, cache, serie, drop = args
+def one(args: tuple[str, str, str, int, str | None]) -> pd.DataFrame:
+    """Per test window and arm: the model used and its raw and calibrated test scores.
+
+    The last item is the establishment's region to add the models with the calendar and
+    the ensembles built on them (``--calendario``), or ``None`` for the original study.
+    """
+    code, cache, serie, drop, region = args
     warnings.filterwarnings("ignore")
     from urgencias_core.eval.backtest import backtest
     from urgencias_core.eval.calibration import apply_calibration, calibration_factors
@@ -74,13 +90,16 @@ def one(args: tuple[str, str, str, int]) -> pd.DataFrame:
         return pd.DataFrame()
     if drop:
         weekly = weekly.iloc[:-drop]
-    models = {m: f for m, f in available_models().items() if m in BASE}
+    base = BASE if region is None else (*BASE, *CALENDAR)
+    ensembles = {"Ensamble": MEMBERS} if region is None else ENSEMBLES
+    models = {m: f for m, f in available_models(region or None).items() if m in base}
     run = backtest(weekly, models, LENGTH, 40, STEP, quantiles=WIS_QUANTILES)
     wins = run.windows  # most recent first, STEP weeks apart
     for w in wins:
-        members = [w.preds[m] for m in MEMBERS if m in w.preds]
-        if members:
-            w.preds["Ensamble"] = median_combine(members)
+        for name, names in ensembles.items():
+            members = [w.preds[m] for m in names if m in w.preds]
+            if len(members) == len(names):
+                w.preds[name] = median_combine(members)
     s = run.scores()
     gap = LENGTH // STEP  # first window that ends before the test window starts
     if s.empty or len(wins) < gap + K + 1:  # no history for one test window
@@ -93,9 +112,9 @@ def one(args: tuple[str, str, str, int]) -> pd.DataFrame:
         sel = wins[i + gap : i + gap + K]
         past = table.loc[[w.origin for w in sel]].mean()
         arms = {
-            "elegir": past[list(BASE)].idxmin(),
-            "elegir+Ensamble": past[[*BASE, "Ensamble"]].idxmin(),
-            **{m: m for m in (*BASE, "Ensamble")},
+            "elegir": past[list(base)].idxmin(),
+            "elegir+Ensamble": past[[*base, "Ensamble"]].idxmin(),
+            **{m: m for m in (*base, *ensembles)},
         }
         for arm, model in arms.items():
             if model not in test.preds:
@@ -136,13 +155,20 @@ def summary(res: pd.DataFrame) -> str:
             better, worse = int((rel < 0).sum()), int((rel > 0).sum())
             total = per[arm].sum() / per["elegir"].sum() - 1
             lines.append(
-                f"  {arm:16s} {100 * rel.median():+6.1f} %  {100 * total:+6.1f} %  "
+                f"  {arm:22s} {100 * rel.median():+6.1f} %  {100 * total:+6.1f} %  "
                 f"{better:2d}/{worse:2d}  p = {sign_p(better, better + worse):.2f}"
             )
+    for m in ("qloss_80", "wis"):
+        per = res.groupby(["code", "arm"])[m].mean().unstack("arm")
+        lines.append(f"\nEnsamble frente a cada uno, {m} (cambio mediano, mejor/peor):")
+        for arm in [a for a in arms if a != "Ensamble"]:
+            rel = per["Ensamble"] / per[arm] - 1
+            better, worse = int((rel < 0).sum()), int((rel > 0).sum())
+            lines.append(f"  {arm:22s} {100 * rel.median():+6.1f} %  {better:2d}/{worse:2d}")
     cov = res.groupby("arm")[["covered", "covered_cal", "n"]].sum()
     lines.append("\ncobertura P80 en prueba (sin calibrar, calibrado):")
     for arm, r in cov.iterrows():
-        lines.append(f"  {arm:16s} {r['covered'] / r['n']:.1%}  {r['covered_cal'] / r['n']:.1%}")
+        lines.append(f"  {arm:22s} {r['covered'] / r['n']:.1%}  {r['covered_cal'] / r['n']:.1%}")
     share = res[res["arm"] == "elegir+Ensamble"]["model"].value_counts(normalize=True)
     lines.append(
         "\ncon Ensamble compitiendo, se elige: "
@@ -160,15 +186,25 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--serie", default="total", help="serie de la copia semanal")
     ap.add_argument("--quitar", type=int, default=0, help="semanas finales que se descartan")
+    ap.add_argument(
+        "--calendario",
+        action="store_true",
+        help="con los modelos con calendario para elegir y en Ensamble",
+    )
     args = ap.parse_args()
 
     codes = args.codigos.read_text().split() if args.codigos else busiest(args.espejo, args.top)
     args.out.mkdir(parents=True, exist_ok=True)
+    fac = pd.read_csv(Path(args.espejo) / "establecimientos.csv", dtype=str).fillna("")
+    region = fac.set_index("codigo")["region"].to_dict()
     with tempfile.TemporaryDirectory() as cache:
         # mirror_rows reads <cache>/espejo/; point it at the local copy, no download
         (Path(cache) / "espejo").symlink_to(Path(args.espejo).resolve())
         with ProcessPoolExecutor(args.workers) as pool:
-            jobs = [(c, cache, args.serie, args.quitar) for c in codes]
+            jobs = [
+                (c, cache, args.serie, args.quitar, region.get(c, "") if args.calendario else None)
+                for c in codes
+            ]
             parts = list(pool.map(one, jobs))
     skipped = [c for c, p in zip(codes, parts, strict=True) if p.empty]
     if skipped:

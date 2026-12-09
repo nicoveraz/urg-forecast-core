@@ -84,10 +84,11 @@ def _calendar_table(start: str, end: str, region: str | None) -> pd.DataFrame:
     last = int(school_calendar()["anio"].max())
     if pd.Timestamp.today().year > last:  # cached, so it is said once per calendar
         logger.warning(
-            "El calendario escolar del paquete llega hasta %d: desde %d se usan fechas "
-            "aproximadas de vacaciones. Actualiza urg-forecast-core.",
+            "El calendario escolar del paquete llega hasta %d: desde %d se repiten las "
+            "vacaciones de %d. Actualiza urg-forecast-core.",
             last,
             last + 1,
+            last,
         )
     return weekly_calendar(start, end, CalendarConfig(region=region))
 

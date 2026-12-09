@@ -47,7 +47,8 @@ Los feriados salen de la biblioteca `holidays`. Las vacaciones escolares, de las
 resoluciones de calendario escolar que publica cada Secretaría Regional Ministerial de
 Educación, transcritas por región para 2022-2027 (`features.calendar.school_calendar()`);
 `calendar(region=...)` elige la región y, sin ella, usa el calendario que comparte la
-mayoría. Para los años o regiones sin dato se usan ventanas fijas aproximadas. FluNet se
+mayoría. Los años posteriores a la tabla repiten las fechas del último año de la región
+(ver [más abajo](#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican)). FluNet se
 copia cada semana a la rama `datos` del repositorio (`flunet_chl.csv`). Es semanal desde
 1997 y **solo nacional**: no distingue regiones.
 
@@ -254,15 +255,124 @@ ventanas tomadas cada 4 semanas.
   hospitales). A 26 semanas el Armónico con calendario empeora las semanas 1 a 4 (+2,4 %,
   peor en 27 de 39) y mejora desde la quinta (−4,6 % y −3,0 %).
 
-Para esta medición el calendario se dio por conocido en las 26 semanas. Las fechas de un
-año se publican en noviembre o diciembre del año anterior, así que un pronóstico de 26
-semanas hecho en el segundo semestre usa fechas que todavía no eran oficiales.
+Para esta medición el calendario se dio por conocido en las 26 semanas. Qué pasa cuando no
+lo es está [más abajo](#cuando-las-fechas-del-año-siguiente-todavía-no-se-publican).
 
-Con estos resultados, desde diciembre de 2026 `ArmónicoCalendario` es el miembro armónico
+Con estos resultados, desde la versión 0.7.0 `ArmónicoCalendario` es el miembro armónico
 de Ensamble, el modelo que pronostica por defecto, y se mide en cada backtest junto al
 Armónico solo. La mejora es chica (entre 0,9 % y 3,0 % de la pérdida P80), pero aparece en
-todos los grupos y no cambia la cobertura. Qué región se usa y qué pasa cuando no se
+todos los grupos y no cambia la cobertura. Después se le dio el calendario también a los
+otros dos miembros ([más abajo](#el-calendario-en-autoarima-y-mstl)). Qué región se usa y qué pasa cuando no se
 conoce está en [Modelos](modelos.md#armónicocalendario).
+
+#### El calendario en AutoARIMA y MSTL
+
+Hasta la versión 0.7.0 solo el miembro armónico de Ensamble conocía el calendario.
+AutoARIMA y MSTL no aceptan regresores, así que para dárselo se usa un ajuste que sirve
+con cualquier modelo (`RegressorAdjusted`, en `models/exogenous.py`):
+
+1. el efecto de cada variable se estima con la regresión de `ArmónicoCalendario`
+   (tendencia, ciclo anual y las tres variables del calendario);
+2. ese efecto se resta de la historia, y el modelo se ajusta sobre lo que queda;
+3. el efecto de las semanas que se pronostican, que se conoce de antemano, se suma a
+   todos los cuantiles.
+
+Así una semana con feriado deja de ser una caída sin explicación que el modelo tiene que
+absorber, y el pronóstico baja en las semanas que tienen uno. Se midió en diciembre de
+2026 con las mismas ventanas de arriba (`experiments/calendario_miembros.py`). Cada celda
+es el cambio mediano y, entre paréntesis, en cuántos establecimientos mejora y en cuántos
+empeora. Las dos últimas columnas comparan Ensamble con el calendario en sus tres miembros
+frente al de la 0.7.0, que lo tenía solo en el armónico.
+
+| Establecimientos y serie | Ventanas | AutoARIMA con calendario, pérdida P80 | MSTL con calendario, pérdida P80 | Ensamble, pérdida P80 | Ensamble, WIS |
+|---|---|---|---|---|---|
+| 40 hospitales, total | 4 semanas | −10,6 % (35 / 5) | −2,1 % (28 / 12) | −4,8 % (37 / 3) | −3,8 % (34 / 6) |
+| 39 hospitales, total | 26 semanas | −5,4 % (25 / 14) | −3,1 % (30 / 9) | −4,2 % (31 / 8) | −3,5 % (30 / 9) |
+| 56 SAPU y SUR, total | 26 semanas | −6,8 % (45 / 11) | −2,3 % (46 / 10) | −3,8 % (44 / 12) | −3,0 % (42 / 14) |
+| 36 hospitales, menores de 15 años | 26 semanas | −4,1 % (25 / 11) | −5,0 % (34 / 2) | −3,8 % (28 / 8) | −4,3 % (32 / 4) |
+| 39 hospitales, atenciones respiratorias | 26 semanas | −0,6 % (21 / 18) | +0,2 % (18 / 21) | −0,5 % (22 / 17) | −0,9 % (29 / 10) |
+
+- **Ensamble mejora cerca de un 4 % en todos los grupos, salvo en las atenciones
+  respiratorias**, donde el calendario ya ayudaba poco y no cambia nada. Tampoco cambia en
+  las series circulatorias, de accidentes del tránsito y respiratorias en menores de 15
+  años, y en la de 65 años y más queda apenas peor (hasta +0,9 %; ver
+  [Combinar o elegir](modelos.md#combinar-o-elegir)). Es más de lo que
+  aportó poner el calendario en el miembro armónico (entre 0,9 % y 3,0 %).
+- **La cobertura no cambia.** Lo real queda bajo el P80 el 82,3 % de las semanas en los
+  hospitales a 26 semanas (antes 81,0 %), el 82,8 % en SAPU y SUR (82,8 %), el 79,9 % en
+  menores de 15 años (78,7 %) y el 82,9 % en las respiratorias (82,1 %).
+- **Aparece en todo el horizonte.** En los hospitales, a 26 semanas, la pérdida P80 de
+  Ensamble baja un 3,9 % en las semanas 1 a 4, un 4,8 % en las semanas 5 a 13 y un 2,4 %
+  de la 14 en adelante.
+- **Casi todo viene de AutoARIMA.** Con el calendario solo en AutoARIMA y en el armónico,
+  Ensamble baja un 3,6 % en los hospitales y un 3,8 % en SAPU y SUR; solo en MSTL y en el
+  armónico, un 1,1 % y un 0,9 %. En menores de 15 años aportan parecido (2,8 % y 2,7 %).
+- **AutoARIMA con calendario es el más irregular.** Mejora mucho en la mediana, pero
+  empeora en 14 de 39 hospitales a 26 semanas: con otra serie de entrada, la búsqueda
+  automática elige a veces otro modelo. Dentro de Ensamble la mediana lo amortigua.
+- **Ensamble vuelve a rendir más que su mejor miembro.** El de la 0.7.0 no superaba en
+  pérdida P80 a `ArmónicoCalendario` solo (−0,7 % en los hospitales, 0,0 % en SAPU y SUR)
+  y en menores de 15 años era peor (+3,8 %, peor en 24 de 36). Con el calendario en los
+  tres queda en −5,5 % (mejor en 25, peor en 14), −4,5 % (40 / 16) y −1,0 % (19 / 17). En
+  las atenciones respiratorias `ArmónicoCalendario` solo sigue algo mejor en pérdida P80
+  (Ensamble +2,8 %, mejor en 17 y peor en 22) e igual en WIS.
+
+Con estos resultados, Ensamble es ahora la mediana de `AutoARIMACalendario`,
+`ArmónicoCalendario` y `MSTLCalendario`. AutoARIMA y MSTL sin calendario se siguen midiendo
+en cada backtest, como referencia.
+
+#### Cuando las fechas del año siguiente todavía no se publican
+
+Las fechas escolares de un año se publican en noviembre o diciembre del anterior. Un
+pronóstico de 26 semanas hecho en el segundo semestre llega a semanas cuyo calendario
+todavía no es oficial, y la tabla del paquete termina en algún año. En diciembre de 2026
+se midió cuánto se pierde (`experiments/calendario_conocido.py`, las mismas ventanas de 26
+semanas), dando a `ArmónicoCalendario` solo las fechas que se conocían en dos situaciones:
+
+- **Al día:** en cada fecha de pronóstico se conocen los años publicados hasta ese día
+  (columna `publicado` de la tabla). Es el paquete actualizado.
+- **Atrasado un año:** solo se conocen los años anteriores al de la fecha del pronóstico.
+  Es un paquete que nadie actualizó en un año.
+
+Los años que faltan se llenaron de dos formas: con ventanas fijas (receso de invierno del
+12 al 26 de julio, verano del 20 de diciembre al 28 de febrero), que era lo que hacía el
+paquete, o repitiendo las fechas del último año conocido de la región, corridas 52
+semanas, lo que conserva los días de la semana.
+
+Cada celda es el cambio mediano de la pérdida P80 frente al Armónico sin calendario y,
+entre paréntesis, en cuántos establecimientos mejora y en cuántos empeora.
+
+| Fechas conocidas | Años que faltan | 39 hospitales | 56 SAPU y SUR |
+|---|---|---|---|
+| Todas (la medición de arriba) | — | −7,3 % (37 / 2) | −3,4 % (48 / 8) |
+| Al día | Ventanas fijas | −7,3 % (36 / 3) | −3,3 % (46 / 10) |
+| Al día | Último año conocido | −7,1 % (36 / 3) | −3,3 % (48 / 8) |
+| Atrasado un año | Ventanas fijas | −0,5 % (22 / 17) | 0,0 % (28 / 28) |
+| Atrasado un año | Último año conocido | −5,3 % (38 / 1) | −2,3 % (44 / 12) |
+
+- **Con el paquete al día casi no se pierde nada.** Frente a conocer todas las fechas, la
+  pérdida P80 sube entre un 0,0 % y un 0,3 %. Las semanas sin fecha oficial son pocas y
+  casi todas de verano y de inicio de clases, que cambian pocos días de un año a otro.
+- **Con la tabla atrasada, las ventanas fijas pierden casi toda la mejora.** El modelo
+  aprende el efecto de las vacaciones con las fechas reales y lo aplica a semanas que no
+  son: en SAPU y SUR el WIS queda peor que sin calendario (+1,5 %).
+- **Repetir el último año conserva la mayor parte:** −5,3 % en vez de −7,3 % en los
+  hospitales y −2,3 % en vez de −3,4 % en SAPU y SUR. Frente a las ventanas fijas, mejora
+  en 35 de 39 hospitales y en 46 de 56 SAPU y SUR.
+- **En menores de 15 años, donde el calendario pesa más, la diferencia es mayor.** Con un
+  año de atraso, repetir el último año deja la mejora en −11,2 % (con todas las fechas,
+  −13,9 %); las ventanas fijas, en −1,6 %.
+- **En Ensamble pasa lo mismo, en menor escala.** Frente al Ensamble sin calendario, con
+  la tabla atrasada un año la pérdida P80 baja un 1,1 % en los hospitales (mejor en 32,
+  peor en 7) y un 0,7 % en SAPU y SUR (39 / 17) repitiendo el último año, y un 0,9 %
+  (28 / 11) y un 0,1 % (30 / 26) con las ventanas fijas. Con todas las fechas baja un
+  1,6 % y un 0,9 %. Esto se midió con el calendario solo en el miembro armónico.
+
+Por eso, desde diciembre de 2026 el paquete repite las fechas del último año de la tabla
+en los años posteriores, en vez de usar las ventanas fijas. Actualizarlo sigue siendo lo
+mejor, y el paquete lo avisa cuando la tabla quedó atrás. No se midió un atraso de dos
+años o más. Las ventanas fijas quedan para los años anteriores a 2022 y para las fechas
+que no se pudieron confirmar.
 
 #### Límites
 
@@ -272,8 +382,11 @@ conoce está en [Modelos](modelos.md#armónicocalendario).
 - **El receso se conoce de antemano casi siempre.** Los calendarios de 2024 a 2027 se
   fijaron en noviembre o diciembre del año anterior, y el backtest solo usa esos años. En
   2022 el receso se adelantó con dos semanas de aviso; un cambio así no se puede anticipar.
-- **Dentro de Ensamble solo se probó reemplazar al Armónico.** AutoARIMA y MSTL siguen sin
-  saber del calendario; no se probó darles las mismas variables.
+- **El calendario en AutoARIMA y MSTL se midió aquí en una sola posición de las
+  ventanas.** La comparación de [Combinar o elegir](modelos.md#combinar-o-elegir), con
+  ventanas de 24 semanas en las ocho posiciones, lo confirma: Ensamble baja entre un 1,1 %
+  y un 3,6 % frente al de la 0.7.0 en todas. La medición con fechas conocidas a la fecha
+  del pronóstico se hizo solo con el miembro armónico.
 - **Antofagasta fija el receso por establecimiento**: la tabla usa las fechas de la mayoría
   (2025 y 2026) y la ventana aproximada donde no se pudo confirmar (2024).
 
@@ -459,5 +572,7 @@ Antes de concluir que sirve:
 Si gana, se registra como modelo opcional en `models/registry.py` y se suma a
 `available_regressors()` en `regressors.py`. Para pasar a los modelos por defecto tiene
 que ganar también a 26 semanas, en establecimientos pequeños y dentro de Ensamble, como
-el calendario escolar. Dónde va cada cosa está en
+el calendario escolar. Si la variable se conoce de antemano, `RegressorAdjusted.from_regressor(modelo, regresor)`
+se la da también a los modelos que no aceptan regresores (ver
+[El calendario en AutoARIMA y MSTL](#el-calendario-en-autoarima-y-mstl)). Dónde va cada cosa está en
 [Arquitectura](arquitectura.md).

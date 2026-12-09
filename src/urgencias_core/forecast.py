@@ -4,8 +4,8 @@
 (:mod:`urgencias_core.eval.backtest`) of every model on windows as long as the horizon,
 then the model to use refitted on all history.
 
-By default that model is ``Ensamble`` (the median of AutoARIMA, ArmónicoCalendario and
-MSTL) and the other models are backtested for reference: on live DEIS data for 40
+By default that model is ``Ensamble`` (the median of AutoARIMA, Armónico and MSTL, each
+with the calendar) and the other models are backtested for reference: on live DEIS data for 40
 hospitals the ensemble beat choosing a model per establishment, whose backtest winner is
 largely chance (docs/modelos.md). ``select_by`` chooses instead: the lowest score in any column of
 :data:`~urgencias_core.eval.metrics.CRITERIA`, or a function of the backtest table.

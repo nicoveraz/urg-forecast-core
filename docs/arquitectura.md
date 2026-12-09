@@ -23,7 +23,7 @@ repositorio.
    en cada fecha solo lo que ya estaba publicado.
 4. **Evaluación.** `eval/` mide cada modelo en el pasado (`backtest`) y dice si un cambio
    ayuda de verdad (`compare_models`).
-5. **Pronóstico.** `forecast.py` pronostica con Ensamble, la mediana de tres modelos, y
+5. **Pronóstico.** `forecast.py` pronostica con Ensamble, la mediana de tres modelos con calendario, y
    muestra los demás como referencia; con un criterio (`select_by`), elige el mejor según
    el backtest.
 6. **Resultados.** `report.py`, `cli.py` y la demo muestran el análisis y el pronóstico.

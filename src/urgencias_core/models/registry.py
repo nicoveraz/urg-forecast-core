@@ -1,9 +1,9 @@
 """The built-in models by name: what ``-m NAME`` and ``urg-forecast modelos`` see.
 
 - :func:`default_models`: the models backtested by default; :data:`DEFAULT_MODEL` is the
-  one used to forecast. ``ArmónicoCalendario``, and ``Ensamble`` through it, use the school
-  calendar of the establishment's region when ``region`` is given (:func:`needs_region`
-  tells whether a list of names includes such a model).
+  one used to forecast. The models named ``...Calendario``, and ``Ensamble`` through them,
+  use the school calendar of the establishment's region when ``region`` is given
+  (:func:`needs_region` tells whether a list of names includes such a model).
 - :func:`extra_models`: opt-in models for experimenting.
 - :data:`MODEL_INFO`: one-line descriptions (Spanish, shown to users).
 - :func:`resolve_models`: names (case- and accent-insensitive) or ``"module:Class"``.
@@ -21,7 +21,7 @@ from functools import partial
 from urgencias_core.data.series import SEASON_WEEKS
 from urgencias_core.models.baselines import SeasonalNaiveBaseline, StatsForecastWrapper, auto_arima
 from urgencias_core.models.ensemble import MedianEnsemble
-from urgencias_core.models.exogenous import HarmonicExogenous, HarmonicFluNet
+from urgencias_core.models.exogenous import HarmonicExogenous, HarmonicFluNet, RegressorAdjusted
 from urgencias_core.models.harmonic import HarmonicRegression
 from urgencias_core.models.protocol import Forecaster
 from urgencias_core.regressors import calendar
@@ -34,13 +34,16 @@ FAST_ARIMA = dict(approximation=True, max_p=2, max_q=2, max_P=1, max_Q=1)
 # The model used to forecast unless a criterion asks to choose one (run_forecast). On live
 # DEIS data for 40 hospitals it beat choosing a model per establishment (docs/modelos.md).
 DEFAULT_MODEL = "Ensamble"
-# Until 0.6.1 the harmonic member was the plain Armónico. With the holidays and the school
-# calendar in its place the ensemble's P80 loss fell in hospitals, SAPU and SUR, at 4 and
-# at 26 weeks, with the same coverage (docs/regresores.md).
-ENSEMBLE_MEMBERS = ("AutoARIMA", "ArmónicoCalendario", "MSTL")
+# Each member knows the holidays and the school calendar. The harmonic one has them in its
+# regression; AutoARIMA and MSTL take no regressors, so the effect of the calendar is
+# taken out of their history and added back to their forecast (RegressorAdjusted). Until
+# 0.7.0 only the harmonic member knew the calendar: with the three, the ensemble's P80
+# loss fell about 4 % more in hospitals, SAPU and SUR and in the under-15 series, with
+# the same coverage (docs/regresores.md).
+ENSEMBLE_MEMBERS = ("AutoARIMACalendario", "ArmónicoCalendario", "MSTLCalendario")
 
 # Models whose regressors depend on the establishment's region (the school calendar).
-REGIONAL_MODELS = ("ArmónicoCalendario", DEFAULT_MODEL)
+REGIONAL_MODELS = (*ENSEMBLE_MEMBERS, DEFAULT_MODEL)
 
 
 def _mstl() -> Forecaster:
@@ -53,24 +56,34 @@ def _mstl() -> Forecaster:
 def default_models(region: str | None = None) -> dict[str, Callable[[], Forecaster]]:
     """Factories for the models backtested by default (fresh instance per fit).
 
-    ``Ensamble`` (:data:`DEFAULT_MODEL`), the median of AutoARIMA, ArmónicoCalendario and
-    MSTL, is the one used to forecast. The other five are backtested next to it for
-    reference: SeasonalNaive is the simple benchmark, Armónico shows what the calendar
-    adds, and a criterion (``select_by``) can choose any of them instead. The ensemble is
-    built from the same factories, so the backtest combines their predictions instead of
-    fitting them twice.
+    ``Ensamble`` (:data:`DEFAULT_MODEL`), the median of AutoARIMACalendario,
+    ArmónicoCalendario and MSTLCalendario, is the one used to forecast. The other seven
+    are backtested next to it for reference: SeasonalNaive is the simple benchmark,
+    AutoARIMA, Armónico and MSTL show what the calendar adds to each member, and a
+    criterion (``select_by``) can choose any of them instead. The ensemble is built from
+    the same factories, so the backtest combines their predictions instead of fitting
+    them twice.
 
     ``region`` is the establishment's region, in any usual spelling, for the school
-    calendar of ``ArmónicoCalendario``; without it, the calendar most regions share.
+    calendar of the three members; without it, the calendar most regions share.
     Raises ``ValueError`` for a region it does not recognise.
     """
     calendar(region=region)  # an unknown region fails here, not inside every backtest window
+
+    def arima() -> Forecaster:
+        return auto_arima(season_length=SEASON_WEEKS, **FAST_ARIMA)
+
+    def with_calendar(inner: Callable[[], Forecaster]) -> Callable[[], Forecaster]:
+        return lambda: RegressorAdjusted.from_regressor(inner, calendar(region=region))
+
     single: dict[str, Callable[[], Forecaster]] = {
         "SeasonalNaive": SeasonalNaiveBaseline,
-        "AutoARIMA": lambda: auto_arima(season_length=SEASON_WEEKS, **FAST_ARIMA),
+        "AutoARIMA": arima,
+        "AutoARIMACalendario": with_calendar(arima),
         "Armónico": HarmonicRegression,
         "ArmónicoCalendario": lambda: HarmonicExogenous.from_regressor(calendar(region=region)),
         "MSTL": _mstl,
+        "MSTLCalendario": with_calendar(_mstl),
     }
     members = {k: single[k] for k in ENSEMBLE_MEMBERS}
     return single | {DEFAULT_MODEL: partial(MedianEnsemble, members)}
@@ -106,11 +119,18 @@ def extra_models() -> dict[str, Callable[[], Forecaster]]:
 
 # One-line descriptions shown by ``urg-forecast modelos``.
 MODEL_INFO = {
-    "Ensamble": "mediana, cuantil a cuantil, de AutoARIMA, ArmónicoCalendario y MSTL",
+    "Ensamble": (
+        "mediana, cuantil a cuantil, de AutoARIMACalendario, ArmónicoCalendario y " "MSTLCalendario"
+    ),
     "SeasonalNaive": "referencia: misma semana de años anteriores (cuantiles empíricos)",
     "AutoARIMA": "ARIMA estacional (52 semanas) con búsqueda acotada",
     "Armónico": "tendencia + ciclo anual con términos de Fourier, ARIMA en los residuos",
     "MSTL": "descomposición estacional + tendencia ETS",
+    "AutoARIMACalendario": (
+        "AutoARIMA sobre la serie sin el efecto del calendario (feriados, interferiados y "
+        "vacaciones escolares de la región), que se suma de vuelta al pronóstico"
+    ),
+    "MSTLCalendario": "MSTL con el mismo ajuste por calendario que AutoARIMACalendario",
     "TBATS": "estacionalidad trigonométrica con Box-Cox y errores ARMA; lento (~15 s)",
     "Theta": "solo tendencia (no detecta el ciclo anual); sirve de contraste",
     "ArmónicoFeriados": "Armónico + feriados chilenos en día hábil de cada semana",
