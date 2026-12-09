@@ -23,7 +23,7 @@ from importlib.metadata import PackageNotFoundError, version
 
 from urgencias_core.data.series import load_deis, weekly_series
 from urgencias_core.eval.backtest import backtest
-from urgencias_core.eval.compare import compare_models
+from urgencias_core.eval.compare import compare_establishments, compare_models
 from urgencias_core.features.calendar import calendar_features
 from urgencias_core.forecast import parse_horizon, run_forecast
 from urgencias_core.models.baselines import SeasonalNaiveBaseline
@@ -43,6 +43,7 @@ __all__ = [
     "available_models",
     "backtest",
     "calendar_features",
+    "compare_establishments",
     "compare_models",
     "default_models",
     "load_deis",

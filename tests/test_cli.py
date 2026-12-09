@@ -5,6 +5,7 @@ from __future__ import annotations
 import zipfile
 from datetime import date
 
+import pandas as pd
 import pytest
 
 from urgencias_core import cli
@@ -223,6 +224,24 @@ def test_comparar_reports_windows_and_writes_csv(tmp_path, monkeypatch, capsys) 
     assert "cambio mediano de la pérdida media P50–P95" in capsys.readouterr().out
     assert "invierno" in out
     assert (tmp_path / "24-105" / "comparacion.csv").exists()
+
+
+def test_comparar_with_several_codes_adds_the_joint_summary(tmp_path, monkeypatch, capsys) -> None:
+    import urgencias_core.data.series as pipeline
+
+    snapshot = load_deis(["24-105", "24-115"], offline=True)
+    monkeypatch.setattr(pipeline, "load_deis", lambda *a, **k: snapshot)
+    argv = ["comparar", "24-105", "24-115", "-m", "armonicoferiados", "--ventanas", "3"]
+    assert cli.main([*argv, "-o", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert out.count("ArmónicoFeriados frente a Armónico, 3 ventanas") == 2
+    assert "Los 2 establecimientos juntos" in out
+    assert "ArmónicoFeriados frente a Armónico en 2 establecimientos" in out
+    for code in ("24-105", "24-115"):
+        assert (tmp_path / code / "comparacion.csv").exists()
+    joint = pd.read_csv(tmp_path / "comparacion_conjunta.csv", dtype={"codigo": str})
+    assert list(joint["codigo"]) == ["24-105", "24-115"]
+    assert {"nombre", "ventanas", "cambio", "veredicto"} <= set(joint.columns)
 
 
 def test_comparar_rejects_same_model(capsys) -> None:

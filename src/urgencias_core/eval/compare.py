@@ -24,11 +24,18 @@ that wins two windows out of three sits right at the threshold. ``positions`` ru
 comparison at several positions of the windows (dropping 0, 1, 2... of the last weeks) and
 combines them, which gives a verdict that does not depend on the week it is run, at that
 many times the cost (see ``docs/regresores.md``).
+
+What holds a conclusion is that the effect repeats across establishments.
+:func:`compare_establishments` runs the comparison in several of them and reads the results
+together (:class:`PooledComparison`): each establishment counts once, with the change of its
+loss over all its windows, and the summary gives in how many the candidate does better, the
+median change with its confidence interval and a joint verdict.
+:func:`pool_comparisons` does the same from comparisons already run.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from math import comb
 
@@ -311,13 +318,234 @@ def compare_models(
     return out[cname]
 
 
+def _total_change(w: pd.DataFrame) -> float:
+    """Change of the loss summed over the windows ``w`` (candidate over base, minus 1)."""
+    base = w["base"].sum()
+    return float(w["candidate"].sum() / base - 1) if len(w) and base > 0 else float("nan")
+
+
+def pooled_stats(changes, alpha: float = 0.05) -> dict:
+    """Several establishments read together, from the relative change of each one.
+
+    ``changes`` holds one value per establishment (negative: the candidate does better
+    there); missing values are left out. Returns how many there are
+    (``establecimientos``), in how many the candidate does better and worse (``mejor``,
+    ``peor``), the exact sign test of that split (``p``), the median change
+    (``cambio_mediano``) with its confidence interval (``ic_bajo``, ``ic_alto``, from
+    :func:`median_interval`) and the ``veredicto``: "mejora" or "empeora" when ``p`` is
+    under ``alpha``, "sin diferencia clara" otherwise.
+
+    The test takes the establishments as independent. They share the weeks, so an
+    outbreak that hits all of them at once makes it somewhat optimistic.
+    """
+    x = np.asarray(list(changes), dtype=float)
+    x = x[~np.isnan(x)]
+    better, worse = int((x < 0).sum()), int((x > 0).sum())
+    p = sign_test(better, better + worse)
+    low, high = median_interval(x, 1 - alpha)
+    verdict = "sin diferencia clara"
+    if p < alpha:
+        verdict = "mejora" if better > worse else "empeora"
+    return {
+        "establecimientos": int(len(x)),
+        "cambio_mediano": float(np.median(x)) if len(x) else float("nan"),
+        "ic_bajo": low,
+        "ic_alto": high,
+        "mejor": better,
+        "peor": worse,
+        "p": p,
+        "veredicto": verdict,
+    }
+
+
+@dataclass
+class PooledComparison:
+    """The comparison of the same two models in several establishments, read together.
+
+    Result of :func:`compare_establishments` and :func:`pool_comparisons`. Each
+    establishment counts once, whatever its size: its value is the change of the loss
+    summed over its windows.
+    """
+
+    base: str
+    candidate: str
+    comparisons: dict[str, Comparison]  # by establishment, those with at least one window
+    horizon_weeks: int
+    alpha: float = 0.05
+    metric: str = DEFAULT_CRITERION
+
+    @property
+    def n(self) -> int:
+        """How many establishments were compared."""
+        return len(self.comparisons)
+
+    @property
+    def establishments(self) -> pd.DataFrame:
+        """One row per establishment: its windows, the change of its loss (all the
+        windows, the winter ones and the rest) and its own verdict."""
+        rows = {}
+        for key, cmp in self.comparisons.items():
+            w = cmp.windows
+            diff = w["candidate"] - w["base"]
+            rows[key] = {
+                "ventanas": len(w),
+                "cambio": _total_change(w),
+                "cambio_invierno": _total_change(w[w["winter"]]),
+                "cambio_resto": _total_change(w[~w["winter"]]),
+                "gana": int((diff < 0).sum()),
+                "pierde": int((diff > 0).sum()),
+                "veredicto": cmp.verdict,
+            }
+        columns = ["ventanas", "cambio", "cambio_invierno", "cambio_resto", "gana", "pierde"]
+        return pd.DataFrame.from_dict(rows, orient="index", columns=[*columns, "veredicto"])
+
+    def _stats(self, column: str, winter: bool | None) -> dict:
+        out = pooled_stats(self.establishments[column], self.alpha)
+        base = cand = 0.0
+        for cmp in self.comparisons.values():  # each establishment's mean loss per window
+            w = cmp.windows if winter is None else cmp.windows[cmp.windows["winter"] == winter]
+            if len(w):
+                base += w["base"].mean()
+                cand += w["candidate"].mean()
+        out["cambio_total"] = cand / base - 1 if base > 0 else float("nan")
+        return out
+
+    def summary(self) -> pd.DataFrame:
+        """:func:`pooled_stats` for all the windows, the winter ones and the rest (one row
+        each), plus ``cambio_total``: the change of the loss added over the establishments,
+        where the large ones weigh more."""
+        parts = {
+            "todas": self._stats("cambio", None),
+            "invierno": self._stats("cambio_invierno", True),
+            "resto": self._stats("cambio_resto", False),
+        }
+        return pd.DataFrame(parts).T
+
+    def interval(self) -> tuple[float, float]:
+        """Confidence interval (level ``1 - alpha``) for the change of the median
+        establishment. Negative values mean the candidate is better."""
+        s = self._stats("cambio", None)
+        return s["ic_bajo"], s["ic_alto"]
+
+    @property
+    def verdict(self) -> str:
+        return self._stats("cambio", None)["veredicto"]
+
+    def text(self) -> str:
+        """A short Spanish summary, e.g. for a report or the demo."""
+        s = self._stats("cambio", None)
+        level = f"{100 * (1 - self.alpha):.0f}"
+        between = ""
+        if not np.isnan(s["ic_bajo"]):
+            between = (
+                f" (entre {100 * s['ic_bajo']:+.1f} % y {100 * s['ic_alto']:+.1f} %, "
+                f"con {level} % de confianza)"
+            )
+        return (
+            f"{self.candidate} frente a {self.base} en {s['establecimientos']} "
+            f"establecimientos, ventanas de {self.horizon_weeks} semanas: rinde más en "
+            f"{s['mejor']} y menos en {s['peor']} (p = {s['p']:.2f}); cambio mediano de la "
+            f"{criterion_label(self.metric)} {100 * s['cambio_mediano']:+.1f} %{between}. "
+            f"Veredicto: {s['veredicto']}."
+        )
+
+
+def pool_comparisons(
+    comparisons: Mapping[str, Comparison], alpha: float | None = None
+) -> PooledComparison:
+    """Read together the comparisons of the same two models in several establishments.
+
+    ``comparisons`` maps each establishment to its :class:`Comparison` (from
+    :func:`compare_models` or :func:`compare_scores`); those without windows are left
+    out. ``alpha`` defaults to that of the comparisons.
+    """
+    kept = {str(k): c for k, c in comparisons.items() if c.n > 0}
+    if not kept:
+        raise ValueError("no comparison has any window")
+    first = next(iter(kept.values()))
+    for c in kept.values():
+        same = (c.base, c.candidate, c.metric, c.horizon_weeks) == (
+            first.base,
+            first.candidate,
+            first.metric,
+            first.horizon_weeks,
+        )
+        if not same:
+            raise ValueError("the comparisons differ in models, metric or horizon")
+    return PooledComparison(
+        first.base,
+        first.candidate,
+        kept,
+        first.horizon_weeks,
+        first.alpha if alpha is None else alpha,
+        first.metric,
+    )
+
+
+Factory = Callable[[], Forecaster]
+
+
+def compare_establishments(
+    histories: Mapping[str, pd.DataFrame],
+    base: tuple[str, Factory | Mapping[str, Factory]],
+    candidate: tuple[str, Factory | Mapping[str, Factory]],
+    horizon_weeks: int = 4,
+    origins: int = 36,
+    step: int = 4,
+    min_train_weeks: int = MIN_TRAIN_WEEKS,
+    alpha: float = 0.05,
+    metric: str = DEFAULT_CRITERION,
+    positions: int = 1,
+) -> PooledComparison:
+    """:func:`compare_models` in several establishments, read together.
+
+    ``histories`` maps each establishment to its weekly history. ``base`` and
+    ``candidate`` are ``(name, factory)`` pairs as in :func:`compare_models`; when the
+    model depends on the establishment (the school calendar of its region), give a
+    mapping from establishment to factory in the factory's place. The other arguments
+    are those of :func:`compare_models`, applied to each establishment.
+
+    Returns a :class:`PooledComparison`. Establishments without enough history for a
+    window are left out; it raises ``ValueError`` when none has one. It fits both models
+    in every window of every establishment, one after another.
+    """
+
+    def factory_for(pair, key) -> Factory:
+        f = pair[1]
+        if isinstance(f, Mapping):
+            if key not in f:
+                raise ValueError(f"{pair[0]} has no factory for {key!r}")
+            return f[key]
+        return f
+
+    out = {}
+    for key, history in histories.items():
+        out[key] = compare_models(
+            history,
+            (base[0], factory_for(base, key)),
+            (candidate[0], factory_for(candidate, key)),
+            horizon_weeks,
+            origins,
+            step,
+            min_train_weeks,
+            alpha,
+            metric,
+            positions,
+        )
+    return pool_comparisons(out, alpha)
+
+
 __all__ = [
     "Comparison",
+    "PooledComparison",
     "WINTER_MONTHS",
+    "compare_establishments",
     "compare_many",
     "compare_models",
     "compare_scores",
     "median_interval",
     "paired_windows",
+    "pool_comparisons",
+    "pooled_stats",
     "sign_test",
 ]

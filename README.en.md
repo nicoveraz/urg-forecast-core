@@ -102,7 +102,7 @@ Pronóstico con Ensamble: atenciones semanales
 | `urg-forecast pronosticar CODE [CODE ...]` | Backtest + forecast for one or more establishments. Codes like `24-105` or `124105`. |
 | `urg-forecast modelos` | Lists the available models and which are compared by default. |
 | `urg-forecast analizar CODE [CODE ...]` | Describes demand: level and its change over the last year, the typical year (busiest and quietest weeks against their year's level), the latest weeks against the same weeks a year earlier, a yearly summary and the weekday profile. |
-| `urg-forecast comparar CODE -m MODEL` | Does a regressor or a new model help? Compares it with Armónico on many windows and says whether the difference is consistent or noise. |
+| `urg-forecast comparar CODE [CODE ...] -m MODEL` | Does a regressor or a new model help? Compares it with Armónico on many windows and says whether the difference is consistent or noise. With several codes it adds the joint summary: in how many establishments it does better and the median change with its interval. |
 
 | Option | Commands | Meaning |
 |---|---|---|

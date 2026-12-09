@@ -451,6 +451,32 @@
      "example": "from urgencias_core import compare_models\nfrom urgencias_core.models.harmonic import HarmonicRegression\n\ncmp = compare_models(semanal, (\"Armónico\", HarmonicRegression),\n                     (\"UltimoAnio\", UltimoAnio), origins=8)\nprint(cmp.text())",
      "output": "UltimoAnio frente a Armónico, 8 ventanas de 4 semanas: gana 1, pierde 7 (p = 0.07); cambio mediano de la pérdida P80 +19.0 % (entre -13.7 % y +1142.4 %, con 95 % de confianza). Veredicto: sin diferencia clara.",
      "run": true
+    },
+    {
+     "id": "compare_establishments",
+     "title": "compare_establishments",
+     "signature": "compare_establishments(\n    histories: Mapping[str, pd.DataFrame],\n    base: tuple[str, Factory | Mapping[str, Factory]],\n    candidate: tuple[str, Factory | Mapping[str, Factory]],\n    horizon_weeks: int = 4,\n    origins: int = 36,\n    step: int = 4,\n    min_train_weeks: int = 104,\n    alpha: float = 0.05,\n    metric: str = \"qloss_80\",\n    positions: int = 1,\n)",
+     "module": "urgencias_core.eval.compare",
+     "source": "src/urgencias_core/eval/compare.py",
+     "text": "La misma comparación en varios establecimientos, leída en conjunto. El veredicto de un establecimiento es una señal débil; lo que sostiene una conclusión es que el efecto se repita. Cada establecimiento cuenta una vez, con el cambio de su pérdida sumada en todas sus ventanas. Es `urg-forecast comparar` con varios códigos. `pool_comparisons` hace lo mismo con comparaciones ya corridas.",
+     "params": [
+      [
+       "histories",
+       "diccionario de establecimiento a serie semanal"
+      ],
+      [
+       "base, candidate",
+       "pares `(nombre, fábrica)`; si el modelo depende del establecimiento (el calendario escolar de su región), un diccionario de establecimiento a fábrica en lugar de la fábrica"
+      ],
+      [
+       "horizon_weeks, origins, step, metric, positions",
+       "como `compare_models`"
+      ]
+     ],
+     "returns": "`PooledComparison`: `establishments` (una fila por establecimiento), `summary()` (en cuántos rinde más y menos, cambio mediano con su intervalo, para todas las ventanas, las de invierno y el resto), `verdict`, `interval()`, `text()` y `comparisons` (la `Comparison` de cada uno).",
+     "example": "from urgencias_core import compare_establishments\n\ndos = load_deis([\"24-105\", \"24-115\"], offline=True)\nhistorias = {c: weekly_series(dos, c) for c in (\"24-105\", \"24-115\")}\nconjunto = compare_establishments(\n    historias, (\"Armónico\", HarmonicRegression),\n    (\"UltimoAnio\", UltimoAnio), origins=8)\nprint(conjunto.establishments[[\"ventanas\", \"cambio\", \"veredicto\"]])\nprint(conjunto.text())",
+     "output": "        ventanas  cambio             veredicto\n24-105         8     0.8  sin diferencia clara\n24-115         8     0.8  sin diferencia clara\nUltimoAnio frente a Armónico en 2 establecimientos, ventanas de 4 semanas: rinde más en 0 y menos en 2 (p = 0.50); cambio mediano de la pérdida P80 +76.0 %. Veredicto: sin diferencia clara.",
+     "run": true
     }
    ]
   },

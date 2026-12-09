@@ -496,6 +496,41 @@ SECTIONS = [
                     "print(cmp.text())"
                 ),
             ),
+            Entry(
+                "compare_establishments",
+                "urgencias_core.eval.compare:compare_establishments",
+                "compare_establishments",
+                "La misma comparación en varios establecimientos, leída en conjunto. El "
+                "veredicto de un establecimiento es una señal débil; lo que sostiene una "
+                "conclusión es que el efecto se repita. Cada establecimiento cuenta una vez, "
+                "con el cambio de su pérdida sumada en todas sus ventanas. Es `urg-forecast "
+                "comparar` con varios códigos. `pool_comparisons` hace lo mismo con "
+                "comparaciones ya corridas.",
+                params=[
+                    ("histories", "diccionario de establecimiento a serie semanal"),
+                    (
+                        "base, candidate",
+                        "pares `(nombre, fábrica)`; si el modelo depende del establecimiento "
+                        "(el calendario escolar de su región), un diccionario de "
+                        "establecimiento a fábrica en lugar de la fábrica",
+                    ),
+                    ("horizon_weeks, origins, step, metric, positions", "como `compare_models`"),
+                ],
+                returns="`PooledComparison`: `establishments` (una fila por establecimiento), "
+                "`summary()` (en cuántos rinde más y menos, cambio mediano con su intervalo, "
+                "para todas las ventanas, las de invierno y el resto), `verdict`, "
+                "`interval()`, `text()` y `comparisons` (la `Comparison` de cada uno).",
+                example=(
+                    "from urgencias_core import compare_establishments\n\n"
+                    'dos = load_deis(["24-105", "24-115"], offline=True)\n'
+                    'historias = {c: weekly_series(dos, c) for c in ("24-105", "24-115")}\n'
+                    "conjunto = compare_establishments(\n"
+                    '    historias, ("Armónico", HarmonicRegression),\n'
+                    '    ("UltimoAnio", UltimoAnio), origins=8)\n'
+                    'print(conjunto.establishments[["ventanas", "cambio", "veredicto"]])\n'
+                    "print(conjunto.text())"
+                ),
+            ),
         ],
     ),
     Section(

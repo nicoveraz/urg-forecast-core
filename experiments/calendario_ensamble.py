@@ -43,7 +43,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from ventanas_backtest import sign_p
 
 WINDOWS = 40
 MIN_MEDIAN_WEEKLY = 10  # as the demo: skip series with almost no activity
@@ -140,30 +139,34 @@ def sample(espejo: str, types: list[str], n: int, seed: int) -> list[str]:
 
 
 def summary(res: pd.DataFrame, title: str, pairs=PAIRS) -> tuple[str, pd.DataFrame]:
-    """Each pair, per metric: the change of the candidate over the establishments."""
+    """Each pair, per metric: the change of the candidate over the establishments, read
+    together as ``compare_establishments`` does (an establishment counts once)."""
+    from urgencias_core.eval.compare import pooled_stats
+
     lines = [title]
     rows = []
     for base, cand in pairs:
         both = res[res["model"].isin((base, cand))]
         paired = both.groupby(["code", "origin"])["model"].transform("nunique") == 2
         per = both[paired].groupby(["code", "model"])[list(METRICS)].mean()
-        lines.append(f"\n{cand} frente a {base} (cambio mediano, total, mejor/peor, p):")
+        lines.append(
+            f"\n{cand} frente a {base} (cambio mediano [intervalo de 95 %], total, mejor/peor, p):"
+        )
         for metric in METRICS:
             t = per[metric].unstack("model").dropna()
             if t.empty:
                 continue
-            rel = t[cand] / t[base] - 1
-            better, worse = int((rel < 0).sum()), int((rel > 0).sum())
+            s = pooled_stats(t[cand] / t[base] - 1)
             total = t[cand].sum() / t[base].sum() - 1
-            p = sign_p(better, better + worse)
             lines.append(
-                f"  {metric:14s} {100 * rel.median():+6.1f} %  {100 * total:+6.1f} %  "
-                f"{better:3d}/{worse:3d}  p = {p:.3f}"
+                f"  {metric:14s} {100 * s['cambio_mediano']:+6.1f} %  "
+                f"[{100 * s['ic_bajo']:+5.1f}, {100 * s['ic_alto']:+5.1f}]  {100 * total:+6.1f} %  "
+                f"{s['mejor']:3d}/{s['peor']:3d}  p = {s['p']:.3f}"
             )
             rows.append(
-                {"base": base, "candidate": cand, "metric": metric, "n": len(rel)}
-                | {"cambio_mediano": rel.median(), "cambio_total": total}
-                | {"mejor": better, "peor": worse, "p": p}
+                {"base": base, "candidate": cand, "metric": metric, "n": s["establecimientos"]}
+                | {k: s[k] for k in ("cambio_mediano", "ic_bajo", "ic_alto")}
+                | {"cambio_total": total, "mejor": s["mejor"], "peor": s["peor"], "p": s["p"]}
             )
     cov = res.groupby("model", sort=False)[["covered", "n"]].sum()
     lines.append("\nsemanas bajo el P80:")

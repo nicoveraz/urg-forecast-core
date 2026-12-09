@@ -125,11 +125,17 @@ ejemplos:
   urg-forecast comparar 24-105 -m mi_modelo:MiClase --ventanas 24 --paso 6
   urg-forecast comparar 24-105 -m ArmonicoFeriados --criterio media
   urg-forecast comparar 24-105 -m ArmonicoFeriados --posiciones 4   # veredicto estable
+  urg-forecast comparar 24-105 24-115 09-100 -m ArmonicoCalendario  # varios establecimientos
 
 Ajusta ambos modelos en las mismas ventanas (por defecto 36 ventanas de 4 semanas,
 cada 4 semanas: unos tres inviernos) y cuenta en cuántas gana el candidato, con
 una prueba de signos. Separa invierno (mayo a septiembre) del resto. Con muchos
 establecimientos, uno de cada veinte saldrá "mejora" o "empeora" por azar.
+
+Con varios códigos compara en cada uno y resume el conjunto: en cuántos rinde más
+el candidato, el cambio mediano con su intervalo y un veredicto conjunto. Cada
+establecimiento cuenta una vez, con el cambio de su pérdida en todas sus ventanas.
+Que el efecto se repita en muchos establecimientos dice más que el veredicto de uno.
 
 El intervalo (IC) dice cuánto puede valer el cambio mediano: si incluye el cero,
 el veredicto es "sin diferencia clara". Con 36 ventanas el veredicto de un
@@ -485,7 +491,12 @@ def build_parser() -> argparse.ArgumentParser:
             epilog=COMPARE_EPILOG,
         )
     )
-    p_cmp.add_argument("codigo", metavar="CODIGO", help="código DEIS, p. ej. 24-105")
+    p_cmp.add_argument(
+        "codigo",
+        nargs="+",
+        metavar="CODIGO",
+        help="código DEIS, p. ej. 24-105. Con varios, compara en cada uno y resume el conjunto",
+    )
     p_cmp.add_argument(
         "-m",
         "--modelo",
@@ -723,29 +734,46 @@ def _analyze(args: argparse.Namespace) -> int:
     return 0 if done else 1
 
 
+def _interval(r) -> str:
+    if r["ic_bajo"] != r["ic_bajo"]:  # NaN: too few values for an interval
+        return "—"
+    return f"{100 * r['ic_bajo']:+.1f} % a {100 * r['ic_alto']:+.1f} %"
+
+
 def _compare(args: argparse.Namespace) -> int:
     from tabulate import tabulate
 
     from urgencias_core.data.series import NoDataError, facility_name, load_deis, weekly_series
-    from urgencias_core.eval.compare import compare_models
+    from urgencias_core.eval.compare import compare_models, pool_comparisons
 
     if ":" in args.modelo and "" not in sys.path:
         sys.path.insert(0, "")
     cache = args.cache or _default_cache()
+    codes = list(dict.fromkeys(args.codigo))
+    pairs = {}
     try:
-        (bname, bf), (cname, cf) = (
-            next(iter(_regional_models([m], args.codigo, cache).items()))
-            for m in (args.base, args.modelo)
-        )
+        for code in codes:  # the models with the calendar depend on each one's region
+            pairs[code] = [
+                next(iter(_regional_models([m], code, cache).items()))
+                for m in (args.base, args.modelo)
+            ]
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    (bname, _), (cname, _) = pairs[codes[0]]
     if bname == cname:
         print("error: el candidato y la base son el mismo modelo", file=sys.stderr)
         return 2
+    if args.posiciones > args.paso:
+        print(
+            f"error: --posiciones no puede pasar de --paso ({args.paso}): más allá las "
+            "ventanas se repiten",
+            file=sys.stderr,
+        )
+        return 2
     try:
         df = load_deis(
-            [args.codigo],
+            codes,
             start_year=args.desde,
             cache_dir=cache,
             source=args.fuente,
@@ -754,59 +782,93 @@ def _compare(args: argparse.Namespace) -> int:
     except NoDataError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    name = _series_name(facility_name(df, args.codigo), args.serie)
-    log.info("Comparando %s contra %s en %s (puede tardar unos minutos)...", cname, bname, name)
-    if args.posiciones > args.paso:
-        print(
-            f"error: --posiciones no puede pasar de --paso ({args.paso}): más allá las "
-            "ventanas se repiten",
-            file=sys.stderr,
+    level = "IC 95 %"
+    heads = ["N", "Cambio mediano", level, "Cambio total", "Gana", "Pierde", "p"]
+    done, names = {}, {}
+    for code in codes:
+        name = _series_name(facility_name(df, code), args.serie)
+        log.info("Comparando %s contra %s en %s (puede tardar unos minutos)...", cname, bname, name)
+        cmp = compare_models(
+            weekly_series(df, code),
+            *pairs[code],
+            horizon_weeks=args.horizonte,
+            origins=args.ventanas,
+            step=args.paso,
+            metric=CRITERIO[args.criterio],
+            positions=args.posiciones,
         )
-        return 2
-    cmp = compare_models(
-        weekly_series(df, args.codigo),
-        (bname, bf),
-        (cname, cf),
-        horizon_weeks=args.horizonte,
-        origins=args.ventanas,
-        step=args.paso,
-        metric=CRITERIO[args.criterio],
-        positions=args.posiciones,
-    )
-    if cmp.n == 0:
-        print("error: no hay historia suficiente para ninguna ventana", file=sys.stderr)
+        if cmp.n == 0:
+            if len(codes) == 1:
+                print("error: no hay historia suficiente para ninguna ventana", file=sys.stderr)
+                return 1
+            log.warning("%s (%s): sin historia suficiente para ninguna ventana.", name, code)
+            continue
+        done[code], names[code] = cmp, name
+        rows = [
+            [
+                k,
+                int(r["ventanas"]),
+                f"{100 * r['cambio_mediano']:+.1f} %",
+                _interval(r),
+                f"{100 * r['cambio_total']:+.1f} %",
+                int(r["gana"]),
+                int(r["pierde"]),
+                f"{r['p']:.2f}",
+            ]
+            for k, r in cmp.summary().iterrows()
+        ]
+        print()
+        print(f"{name} ({code})")
+        print(tabulate(rows, headers=["Ventanas", *heads], tablefmt="psql"))
+        print(cmp.text())
+        out = args.salida / code
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / "comparacion.csv"
+        cmp.windows.to_csv(path, index=False)
+        print(f"Una fila por ventana en {path}")
+    if len(codes) == 1:
+        return 0
+    if not done:
+        print("error: no hay historia suficiente en ningún establecimiento", file=sys.stderr)
         return 1
-    s = cmp.summary()
-
-    def between(r) -> str:
-        if r["ic_bajo"] != r["ic_bajo"]:  # NaN: too few windows for an interval
-            return "—"
-        return f"{100 * r['ic_bajo']:+.1f} % a {100 * r['ic_alto']:+.1f} %"
-
+    pooled = pool_comparisons(done)
+    table = pooled.establishments
+    rows = [
+        [
+            f"{names[code]} ({code})",
+            int(r["ventanas"]),
+            f"{100 * r['cambio']:+.1f} %",
+            int(r["gana"]),
+            int(r["pierde"]),
+            r["veredicto"],
+        ]
+        for code, r in table.iterrows()
+    ]
+    print()
+    print(f"Los {pooled.n} establecimientos juntos: cada uno cuenta una vez")
+    heads = ["Establecimiento", "Ventanas", "Cambio de la pérdida", "Gana", "Pierde", "Veredicto"]
+    print(tabulate(rows, headers=heads, tablefmt="psql"))
     rows = [
         [
             k,
-            int(r["ventanas"]),
+            int(r["establecimientos"]),
             f"{100 * r['cambio_mediano']:+.1f} %",
-            between(r),
+            _interval(r),
             f"{100 * r['cambio_total']:+.1f} %",
-            int(r["gana"]),
-            int(r["pierde"]),
+            int(r["mejor"]),
+            int(r["peor"]),
             f"{r['p']:.2f}",
         ]
-        for k, r in s.iterrows()
+        for k, r in pooled.summary().iterrows()
     ]
-    level = f"IC {100 * (1 - cmp.alpha):.0f} %"
-    heads = ["Ventanas", "N", "Cambio mediano", level, "Cambio total", "Gana", "Pierde", "p"]
-    print()
-    print(f"{name} ({args.codigo})")
+    heads = ["Ventanas", "N", "Cambio mediano", level, "Cambio total", "Mejor", "Peor", "p"]
     print(tabulate(rows, headers=heads, tablefmt="psql"))
-    print(cmp.text())
-    out = args.salida / args.codigo
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / "comparacion.csv"
-    cmp.windows.to_csv(path, index=False)
-    print(f"Una fila por ventana en {path}")
+    print(pooled.text())
+    args.salida.mkdir(parents=True, exist_ok=True)
+    path = args.salida / "comparacion_conjunta.csv"
+    table.insert(0, "nombre", [names[c] for c in table.index])
+    table.to_csv(path, index_label="codigo")
+    print(f"Una fila por establecimiento en {path}")
     return 0
 
 

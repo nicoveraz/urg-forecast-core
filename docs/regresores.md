@@ -206,6 +206,30 @@ el calendario oficial, `mejora` en 11 hospitales de 40), así que sirve para dec
 un establecimiento, no para reemplazar la medición en muchos. La demo sigue usando una
 posición.
 
+**Y para la conclusión, los establecimientos se leen juntos.** `compare_establishments`
+(`urg-forecast comparar` con varios códigos) corre la comparación en cada uno y resume el
+conjunto. Cada establecimiento cuenta una vez, sea grande o chico, con el cambio de su
+pérdida sumada en todas sus ventanas. El resumen dice en cuántos baja la pérdida y en
+cuántos sube, cuánto cambia en el establecimiento mediano, con su intervalo de 95 % de
+confianza, y da un veredicto conjunto con la misma prueba de signos, ahora entre
+establecimientos. En los 40 con más atenciones, con ventanas de 4 semanas (hasta 36 por
+establecimiento, copia al 7 de diciembre de 2026), frente al Armónico:
+
+| Regresor | Baja / sube la pérdida | Cambio mediano | Intervalo de 95 % | Solo invierno | Veredicto conjunto | Con veredicto `mejora` por separado |
+|---|---|---|---|---|---|---|
+| Feriados | 33 / 6 | −2,1 % | −3,7 % a −0,6 % | −1,7 % | mejora | 20 |
+| Feriados y vacaciones (`ArmónicoCalendario`) | **39 / 1** | **−10,1 %** | −13,2 % a −8,6 % | −12,5 % | mejora | 13 |
+| Virus respiratorios | 15 / 25 | +3,6 % | −0,6 % a +6,4 % | +5,2 % | sin diferencia clara | 1 |
+| Virus proyectados | 13 / 27 | +1,5 % | +0,1 % a +4,6 % | +2,6 % | empeora | 1 |
+
+El calendario oficial baja la pérdida en 39 de 40 establecimientos y el intervalo del
+cambio mediano queda lejos del cero, aunque por separado solo 13 tengan veredicto
+`mejora`: leídos juntos, la conclusión no depende de en qué lado del umbral cae cada uno.
+La prueba toma los establecimientos como independientes, y no lo son del todo, porque
+comparten las semanas: un brote que los afecta a todos mueve a todos a la vez, así que
+el valor p es algo optimista. La demo muestra esta tabla bajo la comparación de cada
+establecimiento, y `pool_comparisons` la arma con comparaciones ya corridas.
+
 Lo reproducen `experiments/calendario_escolar.py --quitar N --variantes Calendario` y
 `experiments/veredicto_estable.py`, que lee esas cuatro corridas.
 
@@ -517,7 +541,8 @@ diferencia sea el regresor. El texto bajo el gráfico dice cuánto cambian las p
 cuatro semanas y, si el establecimiento está entre los 40 evaluados, el veredicto de su
 backtest. En el gráfico y su detalle se ve qué supuso el modelo para cada semana: los
 feriados o la positividad publicada o proyectada. Más abajo vienen la comparación en 36
-ventanas y el backtest semana a semana (ver la sección anterior).
+ventanas, la misma comparación en los 40 establecimientos leídos juntos y el backtest
+semana a semana (ver la sección anterior).
 
 **En la terminal.**
 
@@ -526,6 +551,7 @@ urg-forecast pronosticar 24-105 -m ArmonicoFeriados -m Armonico   # pronóstico 
 urg-forecast comparar 24-105 -m ArmonicoFeriados                  # ¿mejora acá? 36 ventanas
 urg-forecast comparar 24-105 -m ArmonicoCalendario                # con las vacaciones de su región
 urg-forecast comparar 24-105 -m ArmonicoFeriados --posiciones 4   # veredicto que no depende de la semana
+urg-forecast comparar 24-105 24-115 09-100 -m ArmonicoCalendario  # varios establecimientos, leídos juntos
 ```
 
 **En Python.** [`examples/04_regresor_externo.py`](https://github.com/nicoveraz/urg-forecast-core/blob/main/examples/04_regresor_externo.py)

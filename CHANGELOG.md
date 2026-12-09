@@ -7,6 +7,26 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Agregado
+
+- **La comparación en varios establecimientos, leída en conjunto.**
+  `compare_establishments` corre `compare_models` en cada establecimiento y devuelve un
+  `PooledComparison`: en cuántos rinde más el candidato y en cuántos menos, el cambio del
+  establecimiento mediano con su intervalo de 95 % de confianza y un veredicto conjunto
+  (prueba de signos entre establecimientos), para todas las ventanas, las de invierno y
+  el resto. Cada establecimiento cuenta una vez, con el cambio de su pérdida sumada en
+  todas sus ventanas. `pool_comparisons` hace lo mismo con comparaciones ya corridas y
+  `pooled_stats`, con el cambio de cada establecimiento. Un modelo que depende del
+  establecimiento (el calendario escolar de su región) se pasa como un diccionario de
+  establecimiento a fábrica.
+- **`urg-forecast comparar` acepta varios códigos** y agrega ese resumen conjunto, con
+  una fila por establecimiento en `comparacion_conjunta.csv`.
+- **La demo muestra el resumen conjunto** de los 40 establecimientos con más atenciones
+  en una tabla, en vez del conteo de veredictos: con el calendario oficial la pérdida P80
+  baja en 39 de 40 (cambio mediano −10,1 %, intervalo de −13,2 % a −8,6 %), aunque por
+  separado solo 13 tengan veredicto `mejora` (`docs/regresores.md`). `demo/regresor.json`
+  lo trae en `red`.
+
 ## [0.8.0] - 2026-12-08
 
 El modelo por defecto cambia: los tres miembros de Ensamble usan el calendario, así que
