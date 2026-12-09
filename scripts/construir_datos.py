@@ -578,8 +578,33 @@ def regressor_example(salida: Path, workers: int, top: int, part: Part | None = 
     return 0
 
 
+def network_coverage(salida: Path, index: list[dict]) -> dict | None:
+    """The backtests of every establishment together: in how many weeks the real value
+    stayed under the P80 (``semanas``: covered, total), over how many establishments, and
+    in how many of them it fell short enough for the report to say so (``cortos``).
+
+    One establishment's three windows say little about its intervals; the whole network
+    says whether the P80 keeps its promise. ``None`` when no detail has a backtest.
+    """
+    from urgencias_core.report import LOW_COVERAGE
+
+    covered = weeks = count = short = 0
+    for e in index:
+        path = salida / "demo" / f"{e['c']}.json"
+        if not e["ok"] or not path.exists():
+            continue
+        c, n = json.loads(path.read_text()).get("cobertura") or (0, 0)
+        if n:
+            covered, weeks, count = covered + c, weeks + n, count + 1
+            short += c / n < LOW_COVERAGE
+    if not weeks:
+        return None
+    return {"semanas": [covered, weeks], "establecimientos": count, "cortos": short}
+
+
 def write_index(salida: Path, index: list[dict]) -> None:
-    """``demo/indice.json``: the mirror's metadata and one entry per establishment."""
+    """``demo/indice.json``: the mirror's metadata, the backtests of the whole network
+    together (:func:`network_coverage`) and one entry per establishment."""
     from urgencias_core import __version__
     from urgencias_core.data.mirror import META_FILE
 
@@ -587,6 +612,9 @@ def write_index(salida: Path, index: list[dict]) -> None:
     meta = json.loads((salida / META_FILE).read_text())
     meta |= {"version": __version__, "calculado": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d")}
     payload = {"meta": meta, "horizonte": HORIZON, "establecimientos": index}
+    network = network_coverage(salida, index)
+    if network:
+        payload["cobertura"] = network
     (salida / "demo" / "indice.json").write_text(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     )

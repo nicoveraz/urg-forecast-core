@@ -7,6 +7,30 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- **El resumen y la demo ya no sugieren `--calibrar` cuando el backtest sale corto.**
+  Cuando lo real quedó bajo el P80 en menos del 65 % de las semanas del backtest, decían
+  que era lo típico de un cambio de nivel y que `--calibrar` ensancharía las bandas. Se
+  midió qué pasa después de un backtest así: el pronóstico siguiente queda bajo el P80 en
+  el 80 % de las semanas en hospitales y en el 73 % en SAPU y SUR, y ensanchar en ese
+  caso sube la pérdida P80 un 23 % y un 34 % (`docs/modelos.md`). Ahora dicen que con
+  tres ventanas le pasa a cerca de uno de cada ocho establecimientos y que no anticipa
+  el pronóstico siguiente. `--calibrar` sigue disponible y no cambia.
+
+### Agregado
+
+- **La demo muestra la cobertura del P80 en toda la red** junto a la del establecimiento
+  (`cobertura` en `demo/indice.json`: semanas bajo el P80, establecimientos y cuántos
+  quedaron cortos). Con datos al 7 de diciembre de 2026: 80,4 % de las semanas en 604
+  establecimientos, 72 de ellos bajo 65 %.
+- **Mediciones nuevas sobre los intervalos** (`experiments/calibracion.py`, cuyo resumen
+  ahora termina con un diagnóstico): calibrar con los errores más recientes, incluidas
+  las semanas ya observadas de las ventanas sin terminar, tampoco rinde, y corregir el
+  nivel con el error de las últimas 16 semanas es lo peor de lo probado (+15,7 % de
+  pérdida P80 en hospitales). La razón: el error de una ventana es de nivel y no anticipa
+  el de la siguiente (correlación +0,02). Sin cambios en `run_forecast`.
+
 ## [0.8.0] - 2026-12-08
 
 El modelo por defecto cambia: los tres miembros de Ensamble usan el calendario, así que

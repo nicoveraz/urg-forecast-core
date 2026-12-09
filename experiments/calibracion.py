@@ -12,14 +12,26 @@ other ways of using the same errors, on the forecasts of ``Ensamble``:
 - ``tramo``: separate factors for weeks 1-4, 5-13 and 14 onwards of the forecast;
 - more windows (``k6``: 6 instead of 3) and shrinking the factor halfway to 1 (``mitad``);
 - ``conjunto``: one factor for all the establishments, from the windows of every one of
-  them, instead of one per establishment.
+  them, instead of one per establishment;
+- ``reciente``: the weeks already observed of the windows that have not ended yet. A
+  24-week window that started 8 weeks ago has 8 weeks to learn from, and they are the
+  latest: the other methods wait until a window ends, so their newest error is from a
+  forecast made half a year ago;
+- ``sesgo``: one factor for every quantile, the median of what happened over the median
+  forecast. It moves the forecast up or down without changing its shape: the correction
+  for a level that changed.
 
 For each establishment it runs one long rolling backtest (24-week windows every 8 weeks)
 and keeps the forecasts of ``Ensamble`` (``predicciones.csv``; ``--reusar`` reads them
 back instead of fitting again). Then, for each test window, every method takes its factors
 from windows that had ended before the test window started, as ``run_forecast`` would on
 that date, and is scored on the test window. An establishment counts once (its mean over
-the test windows) and each method is compared with not calibrating. Not part of the
+the test windows) and each method is compared with not calibrating.
+
+The summary ends with what explains the results (``diagnostics``): how the weeks under
+the P80 are spread over horizons, windows and establishments; whether the error of a
+window says anything about the next one; and what follows a backtest in which the P80
+fell short, the case in which the report used to suggest ``--calibrar``. Not part of the
 installed package.
 
     uv run python experiments/calibracion.py --espejo CARPETA --out resultados/
@@ -56,12 +68,15 @@ SEGMENTS = ((0, 4), (4, 13), (13, LENGTH))
 class Method:
     """How the factors are taken from past windows and applied."""
 
-    kind: str = "banda"  # banda: on the distance to the median; nivel: on the quantile
+    # banda: on the distance to the median; nivel: on each quantile; sesgo: the same
+    # factor on every quantile
+    kind: str = "banda"
     windows: int = 3  # past windows of the establishment
     widen_only: bool = False  # never under 1 (today's rule)
     by_segment: bool = False  # separate factors by weeks of the forecast
     shrink: float = 1.0  # 1: the factor as estimated; 0.5: halfway to 1
     pooled: bool = False  # one factor for all the establishments
+    recent: bool = False  # also the observed weeks of the windows that have not ended
 
 
 METHODS = {
@@ -76,6 +91,15 @@ METHODS = {
     "banda-conjunto": Method(pooled=True, windows=6),
     "banda-conjunto-tramo": Method(pooled=True, windows=6, by_segment=True),
     "nivel-conjunto": Method(kind="nivel", pooled=True, windows=6),
+    "banda-reciente": Method(recent=True, windows=6),
+    "banda-reciente-mitad": Method(recent=True, windows=6, shrink=0.5),
+    "nivel-reciente": Method(kind="nivel", recent=True, windows=6),
+    "sesgo-reciente": Method(kind="sesgo", recent=True, windows=2),
+    "sesgo-reciente-mitad": Method(kind="sesgo", recent=True, windows=2, shrink=0.5),
+    "sesgo-reciente-k1": Method(kind="sesgo", recent=True, windows=1),
+    "sesgo-k3": Method(kind="sesgo"),
+    "banda-reciente-conjunto": Method(pooled=True, recent=True, windows=6),
+    "sesgo-reciente-conjunto": Method(kind="sesgo", pooled=True, recent=True, windows=2),
 }
 
 
@@ -115,6 +139,10 @@ def factors(past: pd.DataFrame, cols: list[str], method: Method) -> dict[str, fl
     """The factor of each quantile column from the rows of past windows."""
     out = {}
     y, med = past["y"].to_numpy(), past["q50"].to_numpy()
+    if method.kind == "sesgo":
+        ok = med > 1e-9
+        f = float(np.median(y[ok] / med[ok])) if ok.sum() >= 5 else 1.0
+        return {col: max(1.0 + method.shrink * (f - 1.0), 0.0) for col in cols}
     for col in cols:
         q = int(col[1:]) / 100
         pred = past[col].to_numpy()
@@ -138,7 +166,7 @@ def factors(past: pd.DataFrame, cols: list[str], method: Method) -> dict[str, fl
 def apply(test: pd.DataFrame, f: dict[str, float], cols: list[str], method: Method) -> pd.DataFrame:
     """The test forecast with the factors applied, the quantiles kept in order."""
     out = test.copy()
-    if method.kind == "nivel":
+    if method.kind in ("nivel", "sesgo"):
         for col in cols:
             out[col] = test[col] * f[col]
     else:
@@ -175,19 +203,22 @@ def evaluate(preds: pd.DataFrame) -> pd.DataFrame:
                 if i + GAP + most > len(origins):
                     break  # the same test windows for every method
                 test = g[g["origin"] == origin]
-                own = origins[i + GAP :]
                 actual = pd.DataFrame({"count": test["y"].to_numpy()})
                 outs = {"ninguna": test}
                 for name, m in METHODS.items():
-                    past_origins = own[: m.windows]
-                    if m.pooled:
-                        # every establishment, the windows of the same weeks (their grids
-                        # may be a week apart): none ends after the test window starts
-                        first = past_origins[-1] - pd.Timedelta(weeks=STEP)
-                        recent = block["origin"] <= past_origins[0]
-                        past = block[recent & (block["origin"] > first)]
-                    else:
-                        past = g[g["origin"].isin(past_origins)]
+                    # recent: every window before this one, the weeks observed by now;
+                    # otherwise only the windows that had ended
+                    past_origins = origins[i + (1 if m.recent else GAP) :][: m.windows]
+                    # with pooled, every establishment and the windows of the same weeks
+                    # (their grids may be a week apart)
+                    source = block if m.pooled else g
+                    first = past_origins[-1] - pd.Timedelta(weeks=STEP)
+                    past = source[
+                        (source["origin"] <= past_origins[0]) & (source["origin"] > first)
+                    ]
+                    if m.recent:
+                        seen = past["origin"] + pd.to_timedelta(7 * (past["h"] + 1), unit="D")
+                        past = past[seen <= origin]
                     outs[name] = calibrated(test, past, cols, m)
                 for name, out in outs.items():
                     s = score(actual, out[cols].reset_index(drop=True), WIS_QUANTILES)
@@ -220,6 +251,83 @@ def summary(res: pd.DataFrame) -> str:
     lines.append("\nsemanas bajo el P80:")
     for name, r in cov.iterrows():
         lines.append(f"  {name:22s} {r['covered'] / r['n']:.1%}")
+    return "\n".join(lines)
+
+
+LOW_COVERAGE = 0.65  # as report.py: a backtest far under the 80 % of the P80
+
+
+def diagnostics(preds: pd.DataFrame, res: pd.DataFrame) -> str:
+    """Why calibrating with an establishment's own errors does not work: what its past
+    windows say about the next one."""
+    d = preds.copy()
+    lines = ["\nDiagnóstico (pronósticos de Ensamble sin calibrar)"]
+    share = {q: 100 * (d["y"] <= d[f"q{q}"]).mean() for q in (20, 50, 80, 95)}
+    lines.append(
+        "semanas bajo cada cuantil: " + ", ".join(f"P{q} {v:.1f} %" for q, v in share.items())
+    )
+    d["in80"] = d["y"] <= d["q80"]
+    for label, (a, b) in zip(("1-4", "5-13", "14+"), SEGMENTS, strict=True):
+        part = d[(d["h"] >= a) & (d["h"] < b)]
+        lines.append(f"  semanas {label}: bajo el P80 {100 * part['in80'].mean():.1f} %")
+    # one row per window: its weeks under the P80 and its error of level
+    d["ratio"] = np.log(d["y"].clip(lower=1) / d["q50"].clip(lower=1))
+    keys = ["drop", "code", "origin"]
+    w = d.groupby(keys).agg(
+        under=("in80", "sum"), n=("in80", "size"), y=("y", "sum"), q50=("q50", "sum")
+    )
+    w = w.reset_index().sort_values(keys)
+    w["cov"] = w["under"] / w["n"]
+    w["bias"] = np.log(w["y"].clip(lower=1) / w["q50"].clip(lower=1))
+    draws = np.random.default_rng(0).binomial(LENGTH, d["in80"].mean(), 100000)
+    chance = float(np.mean(draws < LENGTH / 2))
+    lines.append(
+        f"por ventana de {LENGTH} semanas: bajo el P80 en menos de la mitad de las semanas, "
+        f"{100 * (w['cov'] < 0.5).mean():.0f} % de las ventanas; en todas, "
+        f"{100 * (w['cov'] == 1).mean():.0f} % (si las semanas fueran independientes: "
+        f"{100 * chance:.1f} % "
+        "bajo la mitad)"
+    )
+    between = d.groupby(keys)["ratio"].mean().var() / d["ratio"].var()
+    lines.append(
+        f"del error semanal (log de lo real sobre el P50), {100 * between:.0f} % de la varianza "
+        "es común a las semanas de la ventana: un error de nivel"
+    )
+    # what had been seen when each window started: the 3 windows that had ended (GAP back)
+    by = w.groupby(["drop", "code"])
+    back = range(GAP, GAP + 3)
+    w["past"] = sum(by["under"].shift(k) for k in back) / sum(by["n"].shift(k) for k in back)
+    w["past_bias"] = by["bias"].shift(GAP)
+    seen = w.dropna(subset=["past"])
+    low = seen["past"] < LOW_COVERAGE
+    lines.append(
+        f"con 3 ventanas, el backtest muestra menos de {100 * LOW_COVERAGE:.0f} % bajo el P80 en "
+        f"{100 * low.mean():.0f} % de los casos ({len(seen)} pronósticos con 3 ventanas terminadas)"
+    )
+    rho = seen["past"].rank().corr(seen["cov"].rank())
+    rho_bias = seen["past_bias"].rank().corr(seen["bias"].rank())
+    lines.append(
+        f"correlación de rangos entre el backtest y el pronóstico siguiente: {rho:+.2f} en las "
+        f"semanas bajo el P80; {rho_bias:+.2f} en el error de nivel (frente a la ventana "
+        f"que terminó justo antes)"
+    )
+    wide = res.pivot_table(index=keys, columns="method", values="qloss_80").reset_index()
+    seen = seen.merge(wide, on=keys, how="left")
+    for label, part in (
+        ("corto", seen[seen["past"] < LOW_COVERAGE]),
+        ("resto", seen[seen["past"] >= LOW_COVERAGE]),
+    ):
+        after = 100 * part["under"].sum() / part["n"].sum()
+        scored = part.dropna(subset=["ninguna", "ensanchar"])
+        per = scored.groupby("code")[["ninguna", "ensanchar"]].mean()
+        rel = per["ensanchar"] / per["ninguna"] - 1
+        total = scored["ensanchar"].sum() / scored["ninguna"].sum() - 1
+        lines.append(
+            f"  backtest {label} ({len(part)} casos): el pronóstico siguiente queda bajo el P80 en "
+            f"{after:.0f} % de las semanas; ensanchar cambia su pérdida P80 {100 * total:+.1f} % "
+            f"(mediana por establecimiento {100 * rel.median():+.1f} %, mejor en "
+            f"{int((rel < 0).sum())} y peor en {int((rel > 0).sum())})"
+        )
     return "\n".join(lines)
 
 
@@ -265,7 +373,7 @@ def main() -> int:
         preds.to_csv(saved, index=False)
     res = evaluate(preds)
     res.to_csv(args.out / "calibracion_por_prueba.csv", index=False)
-    text = summary(res)
+    text = summary(res) + "\n" + diagnostics(preds, res)
     (args.out / "resumen.txt").write_text(text + "\n", encoding="utf-8")
     print(text)
     return 0

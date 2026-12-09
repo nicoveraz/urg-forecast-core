@@ -78,8 +78,10 @@ Backtest: 3 ventanas de 26 semanas, promedio (* pronostica; los demás, de refer
 | SeasonalNaive |   403 |     19.7 |         259.2 |
 +---------------+-------+----------+---------------+
 Con Ensamble, el valor real quedó bajo el P80 en 30 de 78 semanas.
-Bastante menos que el 80 % esperable, lo típico cuando la demanda cambia de nivel;
-si eso sigue, --calibrar ensancha las bandas según ese error.
+Bastante menos que el 80 % esperable. Con tres ventanas le pasa a cerca de uno de
+cada ocho establecimientos aunque los intervalos estén bien, porque el error de
+una ventana es sobre todo de nivel y afecta a todas sus semanas. No anticipa el
+próximo pronóstico: ensanchar con --calibrar rindió peor en esos casos.
 Armónico tuvo menor pérdida P80 en estas ventanas; con tan pocas semanas eso
 es en buena parte azar. Elegir así rindió peor que Ensamble en 40 hospitales
 (docs/modelos.md). Para elegir igual: --criterio p80.
@@ -230,8 +232,10 @@ hasta un pronóstico con un backtest honesto. Lo que no obtienes:
   de `--serie` (causas respiratorias, menores de 15 años y otras), sin
   categorización, y no diario ni por hora. Los modelos se eligieron y midieron con
   el total.
-- **Intervalos exactos.** El paso 5 los ensancha según el error pasado, lo que
-  no anticipa una temporada inusual.
+- **Intervalos exactos.** En el conjunto de los establecimientos el P80 cumple
+  (lo real queda debajo cerca del 80 % de las semanas), pero en uno solo puede
+  quedar corto una temporada entera si la demanda cambia de nivel, y el error
+  pasado no lo anticipa.
 - **Validación.** No ha sido validado como herramienta de decisión clínica ni
   operacional, y los datos DEIS son agregados y se publican con rezago.
 
