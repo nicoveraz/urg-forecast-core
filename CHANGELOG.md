@@ -7,6 +7,11 @@ API puede cambiar entre versiones menores).
 
 ## [Sin publicar]
 
+### Documentación
+
+- Aviso de problema conocido de la 0.1.0 en el README y en la sección 0.1.0 de
+  este registro: su simulación subestima el censo.
+
 ## [0.8.0] - 2026-12-08
 
 El modelo por defecto cambia: los tres miembros de Ensamble usan el calendario, así que
@@ -508,6 +513,22 @@ Salen de este repositorio:
 ## [0.1.0] - 2026-07-20
 
 Primera versión pública: el pipeline de referencia empaquetado para `pip install`.
+
+### Problema conocido
+
+- **La simulación de censo subestima el censo.** `simulation.engine.simulate`
+  cuenta en cada hora solo a los pacientes que siguen presentes al final de esa
+  hora y ubica cada llegada al inicio de su hora, así que no cuenta a quien
+  llega y se va dentro de la misma hora. El censo simulado no es la misma
+  cantidad que la ocupación observada de `data.timeseries` (el promedio del
+  censo durante la hora) y queda por debajo, más mientras más cortas son las
+  estadías: diez pacientes que están 30 minutos cada uno dan un censo medio de 5
+  en esa hora, y esta versión entrega 0. En la medición descrita en el commit
+  del arreglo, el censo simulado quedó cerca de 30 % bajo el observado; con ese
+  sesgo, una recomendación de dotación basada en el censo simulado queda baja.
+  El arreglo es posterior a esta versión (septiembre de 2026, en la historia del
+  repositorio entre los tags `v0.1.0` y `v0.2.0`) y no salió en ningún paquete:
+  la 0.2.0 retiró la simulación. Aviso agregado el 2026-12-09.
 
 ### Agregado
 
